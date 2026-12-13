@@ -199,6 +199,7 @@ select {
   background-position: right 10px center;
   appearance: none;
 }
+input[type="radio"],
 input[type="checkbox"] {
   min-height: auto;
   width: 15px;

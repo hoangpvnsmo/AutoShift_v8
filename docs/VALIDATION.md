@@ -60,3 +60,7 @@ Số ca ADMIN bao gồm hỗ trợ lễ. Mục tiêu ADMIN_USE chỉ tính ca h�
 ## Lưu lịch vận hành
 
 Chạy `python -m pytest -q tests/test_operations.py tests/test_web_official.py` để kiểm tra số bản tháng khi sửa, đổi, hoàn tác, chuyển đổi từ CSDL phiên bản 3, khôi phục khi ghi thất bại và tô vàng trên Excel. Khi thử nâng cấp trên dữ liệu thật, dùng bản sao SQLite, so sánh lịch từng ô, nguồn kế hoạch, lịch sử và kiểm tra khóa ngoại.
+
+## Đối chiếu quy tắc vận hành
+
+Chạy `python -m pytest -q tests/test_excel_checks.py tests/test_check_consistency.py tests/test_operations.py`. Trên Windows có Excel, đặt `$env:AUTOSHIFT_TEST_EXCEL="1"` trước khi chạy để Excel thực sự tính lại file thử trong thư mục tạm. Bài kiểm thử so sánh kết quả từng ngày với web trước và sau khi sửa ngày cuối tháng.

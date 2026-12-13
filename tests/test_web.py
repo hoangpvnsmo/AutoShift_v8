@@ -279,7 +279,7 @@ def test_export_is_real_excel_with_matching_cells(web):
 
 
 def test_excel_colors_calendar_days_instead_of_shift_codes():
-    from autoshift_web.export import export_month
+    from autoshift_web.excel.writer import export_month
 
     days = [
         {"date": "2027-01-04", "day": 4, "weekday": 0, "holiday": None},
@@ -303,6 +303,11 @@ def test_excel_colors_calendar_days_instead_of_shift_codes():
             for day, code in zip(days, ("1", "OFF", "CT", "1"))
         },
     }
+    for day in days:
+        day["leader_ids"] = [1]
+        day["staffing"] = [
+            {"minimum": 3, "exact": None, "leaders": 1} for _ in range(3)
+        ]
     sheet = load_workbook(BytesIO(export_month(view))).active
     assert sheet["B2"].value == "Điều độ viên"
     for row, color in ((3, "F0EBF8"), (4, "FBECEE"), (5, "E9F3FB")):
@@ -400,10 +405,21 @@ def test_clear_requires_exact_text_and_preserves_log(web):
         assert conn.execute("SELECT count(*) FROM events").fetchone()[0] > 0
 
 
-def test_worker_calls_real_core_and_saves_candidate_only(web):
+@pytest.mark.parametrize("merged", [False, True])
+def test_worker_calls_real_core_and_saves_candidate_only(web, merged):
     from autoshift_web.worker import execute
 
     client, app, _, _, base = web
+    if merged:
+        base, candidate = draft(web)
+        assert action(client, "preview", candidate).is_success
+        url = OP + "/proposed"
+        revision = client.get(url).json()["revision"]
+        cells = [{"day": "2027-01-01", "employee_id": pid} for pid in (4, 2)]
+        assert client.post(
+            url + "/edit",
+            json={"revision": revision, "pairs": [cells + ["1,3"]], "accept": True},
+        ).is_success
     config = defaults("repair")
     config["order"] = ["HOLIDAY_KEEP"]
     config["parameters"].update(
@@ -412,7 +428,7 @@ def test_worker_calls_real_core_and_saves_candidate_only(web):
     with app.state.store.connection(write=True) as conn:
         jid = conn.execute(
             "INSERT INTO jobs(workflow,year,month,status,actor,created_at,request_json,source_generation,source_months_json) "
-            "VALUES('repair',2027,'2027-01','queued','manager',?,?,0,?)",
+            "VALUES('repair',2027,'2027-01','queued','manager',?,?,?,?)",
             (
                 now(),
                 encode(
@@ -421,6 +437,7 @@ def test_worker_calls_real_core_and_saves_candidate_only(web):
                         "options": {"as_of": "2026-12-20T09:00:00+07:00"},
                     }
                 ),
+                app.state.store.year(conn, 2027)["generation"],
                 encode({"2027-01": base}),
             ),
         ).lastrowid
@@ -429,6 +446,10 @@ def test_worker_calls_real_core_and_saves_candidate_only(web):
         job = app.state.store.one(conn, "SELECT * FROM jobs WHERE id=?", (jid,))
         assert job["status"] == "succeeded", job["log"]
         assert not job["applied"]
+        if merged:
+            result = app.state.store.version(conn, job["result_id"])[1]
+            assert all("1,3" not in day.values() for day in result.values())
+            assert client.get(url).json()["schedule"]["2027-01-01"]["4"] == "1,3"
         assert app.state.store.state(conn, "2027-01")["draft_id"]
         assert app.state.store.compose(conn, 2027)[1]["2027-01"] == base
 

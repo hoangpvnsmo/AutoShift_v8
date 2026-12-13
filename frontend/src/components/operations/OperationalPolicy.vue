@@ -2,14 +2,11 @@
 import { ref, onMounted } from "vue";
 import { api } from "../../api";
 import { notify, fail } from "../../state";
-import type { Policy } from "../../types";
+import type { Policy, OpRules } from "../../types";
 const policy = ref<Policy>();
 const channels = ["proposed", "official"] as const;
-const labels = {
-  staffing: "Đủ người mỗi ca",
-  leader: "Điều độ viên phụ trách",
-  overlap: "Gối ca",
-};
+let labels: Record<string, string>;
+let defaults: OpRules;
 const modes = { block: "Bắt buộc", warn: "Cảnh báo", off: "Tắt" };
 const fields = {
   headcount: "Số người chính xác mỗi ca",
@@ -19,7 +16,14 @@ const fields = {
 const error = ref("");
 onMounted(async () => {
   try {
-    policy.value = await api("/operations/policy");
+    const data = await api<{
+      policy: Policy;
+      labels: Record<string, string>;
+      defaults: OpRules;
+    }>("/operations/policy?editor=true");
+    labels = data.labels;
+    defaults = data.defaults;
+    policy.value = data.policy;
   } catch (e) {
     fail(e);
   }
@@ -39,15 +43,7 @@ async function save() {
 }
 function reset() {
   if (!policy.value) return;
-  for (const k of channels)
-    policy.value[k] = {
-      staffing: "block",
-      leader: "block",
-      overlap: "block",
-      leaders: null,
-      headcount: null,
-      partners: 1,
-    };
+  for (const k of channels) policy.value[k] = { ...defaults };
   policy.value.confirm_swaps = false;
 }
 </script>
@@ -61,7 +57,7 @@ function reset() {
     </div>
     <div class="op-pad">
       <p class="muted">
-        Để trống số người và phụ trách để theo định biên từng ngày. Ba quy tắc
+        Để trống số người và phụ trách để theo định biên từng ngày. Các quy tắc
         này chỉ áp dụng cho lịch dự kiến và chính thức.
       </p>
       <div class="op-columns">

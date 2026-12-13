@@ -308,14 +308,25 @@ def run():
                 )
                 for person in view["employees"]:
                     pid = str(person["id"])
-                    codes = [view["schedule"][d["date"]].get(pid) for d in view["days"]]
-                    work = {"1", "2", "3", "CT", "DT", "T"}
+                    entries = [
+                        (d, code)
+                        for d in view["days"]
+                        for code in view["schedule"][d["date"]]
+                        .get(pid, "OFF")
+                        .split(",")
+                    ]
                     expected = [
-                        sum(code in work for code in codes),
-                        *[codes.count(str(n)) for n in (1, 2, 3)],
+                        sum(
+                            code in {"1", "2", "3", "CT", "DT", "T"}
+                            for _, code in entries
+                        ),
+                        *[
+                            sum(code == str(n) for _, code in entries)
+                            for n in (1, 2, 3)
+                        ],
                         sum(
                             d["holiday"] is not None and code in ("1", "2", "3")
-                            for d, code in zip(view["days"], codes)
+                            for d, code in entries
                         ),
                     ]
                     assert totals[pid] == list(map(str, expected)), (
@@ -392,6 +403,23 @@ def run():
                         page.locator(".schedule-scroll").evaluate("e=>e.scrollTop=0")
 
             check_totals("proposed")
+            # Check independent choices for two pairs, including reversed selection.
+            button("Đổi ca").click()
+            for n in (2, 3):
+                row = roster[f"2027-01-{n:02}"]
+                for code in ("1", "3") if n == 2 else ("3", "1"):
+                    pid = next(int(k) for k, v in row.items() if v == code)
+                    cell(pid, n).click()
+            options = page.locator(".swap-options")
+            assert options.count() == 2
+            for index in (0, 1):
+                radios = options.nth(index).get_by_role("radio")
+                assert radios.first.is_checked()
+                radios.nth(index + 1).check()
+            button("Xem trước · 4 ô").click()
+            page.locator("dialog .op-changes").wait_for()
+            assert page.locator("dialog .op-changes").inner_text().count("1,3") == 2
+            page.locator("dialog").get_by_role("button", name="Hủy", exact=True).click()
             off_day = next(
                 int(day[-2:]) for day, row in roster.items() if row["7"] == "OFF"
             )
@@ -399,6 +427,9 @@ def run():
                 button("Sửa ô").click()
                 cell(7, off_day).click()
                 page.locator("dialog select").select_option(code)
+                if code == "CT":
+                    assert button("Kiểm tra thay đổi").is_disabled()
+                    page.get_by_label("Nội dung công tác").fill("Họp giao ban")
                 button("Kiểm tra thay đổi").click()
                 button("Xác nhận").wait_for()
                 if page.locator("dialog input[type=checkbox]").count():
@@ -565,6 +596,19 @@ def run():
                 page.locator(".reports").get_by_role("link", name="Xuất Excel").click()
             assert download.value.suggested_filename.endswith(".xlsx")
             print("PASS annual and official reports, detail filters and Excel")
+            button("Cấu hình").click()
+            panel = page.locator("form").filter(has_text="Kiểm tra lịch vận hành")
+            overlap = panel.get_by_role("combobox", name="Gối ca", exact=True)
+            overlap.first.wait_for()
+            assert panel.locator("fieldset select").count() == 6
+            official = overlap.last.input_value()
+            overlap.first.select_option("warn")
+            panel.get_by_role("button", name="Lưu quy tắc vận hành").click()
+            page.get_by_text("Đã lưu quy tắc vận hành.", exact=True).wait_for()
+            page.reload()
+            assert overlap.first.input_value() == "warn"
+            assert overlap.last.input_value() == official
+            print("PASS independent check settings after reload")
             assert not errors, errors
             print(
                 "PASS registration, worker, preview, export/import, publication, swap, yellow, revert, mobile"

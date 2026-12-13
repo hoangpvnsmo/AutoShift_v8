@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { Star } from "lucide-vue-next";
 import { codeText, notify, roleLabels } from "../state";
-import type { MonthView, Person, Statistics } from "../types";
+import type { CheckRow, MonthView, Person, Statistics } from "../types";
 const props = defineProps<{
   data: MonthView;
   editable?: boolean;
@@ -62,19 +62,10 @@ const summaries = computed(
       ]),
     ),
 );
-const checkLabels = [
-  "Phụ trách",
-  "Gối ca",
-  "Tổng ca 1",
-  "Tổng ca 2",
-  "Tổng ca 3",
-];
-function diagnostic(day: string, index: number) {
+function diagnostic(day: string, { rule, shift }: CheckRow) {
   const checks = props.data.checks!;
-  const rule = index === 0 ? "leader" : index === 1 ? "overlap" : "staffing";
   const issues = checks.issues.filter(
-    (x) =>
-      x.day === day && x.rule === rule && (index < 2 || x.shift === index - 1),
+    (x) => x.day === day && x.rule === rule && (!shift || x.shift === shift),
   );
   const disabled = checks.rules[rule] === "off";
   return {
@@ -85,21 +76,20 @@ function diagnostic(day: string, index: number) {
         : disabled
           ? "disabled"
           : "ok",
-    value:
-      index > 1
-        ? checks.counts[day][index - 2]
-        : disabled
-          ? "–"
-          : issues.length
-            ? "!"
-            : "✓",
+    value: shift
+      ? checks.counts[day][shift - 1]
+      : disabled
+        ? "–"
+        : issues.length
+          ? "!"
+          : "✓",
     message: issues
       .map((x) => (x.shift ? "Ca " + x.shift + " · " : "") + x.message)
       .join(" · "),
   };
 }
-const emitCheck = (day: string, index: number) => {
-  const msg = diagnostic(day, index).message;
+const emitCheck = (day: string, row: CheckRow) => {
+  const msg = diagnostic(day, row).message;
   if (msg) notify(day + " · " + msg, true);
 };
 
@@ -274,19 +264,19 @@ function cell(person: Person, day: string) {
         </tr>
       </tbody>
       <tfoot v-if="data.checks">
-        <tr v-for="(label, index) in checkLabels" :key="label">
+        <tr v-for="row in data.checks.rows" :key="row.label">
           <th class="pin id-col"></th>
-          <th class="pin name-col">{{ label }}</th>
+          <th class="pin name-col">{{ row.label }}</th>
           <td
             v-for="day in data.days"
             :key="day.date"
-            :class="'op-check ' + diagnostic(day.date, index).status"
+            :class="'op-check ' + diagnostic(day.date, row).status"
           >
             <button
-              :title="diagnostic(day.date, index).message || label"
-              @click="emitCheck(day.date, index)"
+              :title="diagnostic(day.date, row).message || row.label"
+              @click="emitCheck(day.date, row)"
             >
-              {{ diagnostic(day.date, index).value }}
+              {{ diagnostic(day.date, row).value }}
             </button>
           </td>
           <td :colspan="totalLabels.length" aria-hidden="true"></td>

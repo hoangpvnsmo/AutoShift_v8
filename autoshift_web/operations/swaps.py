@@ -2,13 +2,13 @@
 
 from copy import deepcopy
 
+from ..schedule_checks.checker import check, enforce
+from ..schedule_checks.policy import policy
 from ..service import Conflict
 from ..store import decode, encode, now
 from . import deltas
-from .rules import check, enforce, policy
+from .codes import exchange
 from .state import differences, guard, record, state, update
-
-SWAPPABLE = {"1", "2", "3", "OFF"}
 
 
 def _source(store, conn, info, channel):
@@ -109,17 +109,20 @@ def edit(service, month, channel, item, user):
             action = "Sửa lịch"
         else:
             action = "Đổi ca"
-            for pair in item.pairs:
-                a, b = pair
+            used = set()
+            for a, b, *target in item.pairs:
                 if a.employee_id == b.employee_id:
                     raise ValueError("Hãy chọn hai người khác nhau.")
-                for cell in pair:
-                    code = roster.get(cell.day, {}).get(cell.employee_id)
-                    if code not in SWAPPABLE:
-                        raise ValueError("Chỉ đổi trực tiếp ca 1, 2, 3 hoặc ngày nghỉ.")
+                for cell in (a, b):
+                    key = cell.day, cell.employee_id
+                    if key in used or cell.employee_id not in roster.get(cell.day, {}):
+                        raise ValueError(
+                            "Ô đổi ca không hợp lệ hoặc được chọn nhiều lần."
+                        )
+                    used.add(key)
                 left, right = roster[a.day], roster[b.day]
                 i, j = a.employee_id, b.employee_id
-                left[i], right[j] = right[j], left[i]
+                left[i], right[j] = exchange(left[i], right[j], a.day == b.day, *target)
         changes = (
             _edited_cells(conn, info, channel, before, roster, edits)
             if edits

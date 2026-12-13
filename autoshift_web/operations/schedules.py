@@ -1,16 +1,18 @@
 """Public reads, proposal import, publication and recall."""
 
 from collections import Counter
-from datetime import date
 from pathlib import PurePosixPath
 
 from autoshift.domain.shift import SHIFTS
 
-from ..official import read_schedule
+from ..excel.reader import read_schedule
+from ..schedule_checks.checker import check, enforce
+from ..schedule_checks.policy import policy
+from ..schedule_checks.requirements import day_inputs
 from ..service import Conflict
 from ..store import decode, now
 from . import deltas
-from .rules import check, enforce, policy, requirements
+from .codes import ALTERNATIVES, DUTIES, SWAPPABLE
 from .state import accepting, differences, guard, pending_changes, record, state, update
 
 
@@ -45,13 +47,15 @@ def monthly_totals(ctx, schedule, people):
     """For display and Excel only. Never written to the planning context."""
     for i in sorted(people):
         cells = [(d, row[i]) for d, row in schedule.items() if i in row]
-        counts = Counter(code for _, code in cells)
+        counts = Counter(
+            part for _, code in cells for part in DUTIES.get(code, (code,))
+        )
         yield {
             "employee_id": i,
             "counts": {code: counts[code] for code in SHIFTS},
             "basic_work": sum(counts[code] for code in WORK_CODES),
             "holiday_work": sum(
-                d in ctx.holidays and code in SHIFTS for d, code in cells
+                len(DUTIES.get(code, ())) for d, code in cells if d in ctx.holidays
             ),
         }
 
@@ -125,6 +129,8 @@ def board(service, conn, month, channel, admin):
     else:
         baseline, schedule = deltas.load(store, conn, info, channel)
     changed = changed_cells(baseline, schedule, events)
+    active_rules = getattr(rules, channel)
+    inputs = [day_inputs(ctx, d, active_rules) for d in sorted(schedule)]
     days = sorted(schedule)
     people = {i: p for d in days for i, p in ctx.staff[d].items() if i in schedule[d]}
     registrations = (
@@ -139,6 +145,8 @@ def board(service, conn, month, channel, admin):
     return dict(
         **meta,
         kind=channel,
+        swappable=SWAPPABLE,
+        alternatives=ALTERNATIVES,
         status="published" if info["current"] else "draft",
         year=year,
         demo=bool(data["demo"]),
@@ -148,21 +156,14 @@ def board(service, conn, month, channel, admin):
         changed=changed,
         notes=deltas.cell_notes(conn, month, schedule, deltas.overrides(info, channel)),
         registrations=registrations,
-        days=[
-            dict(
-                date=d,
-                day=int(d[-2:]),
-                holiday=ctx.holidays.get(d),
-                weekday=date.fromisoformat(d).weekday(),
-                staffing=requirements(ctx, d, getattr(rules, channel)),
-            )
-            for d in days
-        ],
+        days=inputs,
         employees=[
             dict(people[i], id=i, name=ctx.employees.get(i, str(i)))
             for i in sorted(people)
         ],
-        checks=check(store, conn, ctx, schedule, channel),
+        checks=check(
+            store, conn, ctx, schedule, channel, days=inputs, rules=active_rules
+        ),
     )
 
 

@@ -155,6 +155,7 @@ export const codeLabels: Record<string, string> = {
   "1": "Đêm",
   "2": "Ngày",
   "3": "Chiều",
+  "1,3": "Đêm + Chiều",
   T: "Hành chính",
   CT: "Công tác",
   DT: "Đào tạo",

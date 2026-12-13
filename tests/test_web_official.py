@@ -15,7 +15,7 @@ from test_web import (  # Reuse the independently validated roster fixture.
 from test_web import web as web
 
 from autoshift.rules import validate
-from autoshift_web.official import MAX_FILE_BYTES, read_schedule
+from autoshift_web.excel.reader import MAX_FILE_BYTES, read_schedule
 from autoshift_web.store import decode
 
 MONTH = "2027-01"

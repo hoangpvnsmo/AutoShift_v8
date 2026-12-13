@@ -10,6 +10,7 @@ from autoshift.rules import validate
 from autoshift.snapshots import load_snapshot, restore_context
 from autoshift.workflows.repair_inputs import code_start, parse_as_of
 
+from .schedule_checks.requirements import day_inputs
 from .store import Store, decode, encode, now
 
 
@@ -353,23 +354,7 @@ class Service:
                 "version_id": vid,
                 "kind": kind,
                 "status": status,
-                "days": [
-                    {
-                        "date": d,
-                        "day": int(d[-2:]),
-                        "weekday": date.fromisoformat(d).weekday(),
-                        "holiday": ctx.holidays.get(d),
-                        "staffing": [
-                            {
-                                "minimum": q["min_staff"],
-                                "exact": q["exact_staff"],
-                                "leaders": q["min_leaders"],
-                            }
-                            for q in (ctx.demands[d][shift] for shift in (1, 2, 3))
-                        ],
-                    }
-                    for d in days
-                ],
+                "days": [day_inputs(ctx,d) for d in days],
                 "employees": staff,
                 "schedule": chosen,
                 "before": old,

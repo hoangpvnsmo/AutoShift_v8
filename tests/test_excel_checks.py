@@ -5,7 +5,7 @@ from io import BytesIO
 
 from openpyxl import load_workbook
 
-from autoshift_web.export import export_month
+from autoshift_web.excel.writer import export_month
 
 
 def sample_view():
@@ -15,6 +15,8 @@ def sample_view():
             "day": n,
             "weekday": date(2027, 1, n).weekday(),
             "holiday": None,
+            "leader_ids": [1, 4, 7, 10],
+            "staffing": [{"minimum": 3, "exact": None, "leaders": 1} for _ in range(3)],
         }
         for n in range(1, 32)
     ]
@@ -56,9 +58,11 @@ def test_excel_has_five_live_check_rows_below_staff():
     for column in ("C", "D", "AG"):
         assert sheet[f"{column}15"].data_type == "f"
         assert sheet[f"{column}16"].data_type == "f"
-        assert sheet[f"{column}17"].value == f'=COUNTIF({column}$3:{column}$14,"1")'
-        assert sheet[f"{column}18"].value == f'=COUNTIF({column}$3:{column}$14,"2")'
-        assert sheet[f"{column}19"].value == f'=COUNTIF({column}$3:{column}$14,"3")'
+        for shift in (1, 2, 3):
+            formula = sheet[f"{column}{16 + shift}"].value
+            assert formula.startswith("=SUMPRODUCT(")
+            assert f'{column}$3:{column}$14&""="{shift}"' in formula
+            assert ('"1,3"' in formula) == (shift != 2)
     assert "'Quy tắc Excel'!$F$2:$F$13" in sheet["C16"].value
     assert "C$3:C$14" in sheet["D16"].value
     assert "AF$3:AF$14" in sheet["AG16"].value

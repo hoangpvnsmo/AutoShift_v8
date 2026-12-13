@@ -199,13 +199,11 @@ export interface CalendarConfig {
 
 export type Channel = "official" | "proposed";
 export type Mode = "block" | "warn" | "off";
-export interface OpRules {
-  staffing: Mode;
-  leader: Mode;
-  overlap: Mode;
-  leaders: number | null;
-  partners: number;
-  headcount: number | null;
+export type OpRules = Record<string, Mode | number | null>;
+export interface CheckRow {
+  label: string;
+  rule: string;
+  shift: number;
 }
 export interface Policy {
   revision: number;
@@ -214,10 +212,11 @@ export interface Policy {
   confirm_swaps: boolean;
 }
 export interface Checks {
+  rows: CheckRow[];
   issues: {
     day: string;
     shift: number;
-    rule: "staffing" | "leader" | "overlap";
+    rule: string;
     level: "block" | "warn";
     message: string;
   }[];
@@ -249,6 +248,8 @@ export interface OpEvent {
   filename?: string;
 }
 export interface Board extends MonthView {
+  swappable: string[];
+  alternatives: Record<string, Record<string, string>>;
   notes?: Record<string, string>;
   revision: number;
   epoch: number;

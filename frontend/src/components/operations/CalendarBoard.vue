@@ -88,6 +88,42 @@ const registrations = computed(() =>
   registrationCells(board.value?.registrations || []),
 );
 const keys = computed(() => selected.value.map(key));
+const choices = ref<Record<string, string>>({});
+const pairs = computed(() => {
+  const data = board.value!;
+  const code = (c: PickedCell) => data.schedule[c.day][c.employee_id];
+  const label = (c: PickedCell) =>
+    name(c.employee_id) + " (" + c.day.slice(-2) + " · " + code(c) + ")";
+  return selected.value
+    .filter((_, i) => i % 2 === 0)
+    .map((a, i) => {
+      const b = selected.value[2 * i + 1];
+      const id = key(a) + "/" + (b ? key(b) : "");
+      const options =
+        b && a.day === b.day
+          ? data.alternatives[code(a) + "|" + code(b)]
+          : null;
+      return {
+        a,
+        b,
+        id,
+        options,
+        label: label(a) + (b ? " ⇄ " + label(b) : ""),
+      };
+    });
+});
+function optionText(a: PickedCell, b: PickedCell, left: string, right: string) {
+  if ([left, right].includes("1,3"))
+    return "Gộp cho " + name(left === "1,3" ? a.employee_id : b.employee_id);
+  const recipient =
+    board.value!.schedule[a.day][a.employee_id] === "OFF" ? a : b;
+  return (
+    "Chuyển ca " +
+    (recipient === a ? left : right) +
+    " cho " +
+    name(recipient.employee_id)
+  );
+}
 const preview = ref<Preview>(),
   title = ref("");
 const baselineLabel = computed(() =>
@@ -146,6 +182,7 @@ function clear() {
   error.value = "";
   mode.value = null;
   selected.value = [];
+  choices.value = {};
   focus.value = undefined;
   preview.value = undefined;
 }
@@ -215,11 +252,22 @@ function choose(person: Person, day: string, code?: string) {
   if (mode.value === "swap") {
     if (!admin.value && day < board.value!.today)
       return notify("Chỉ quản lý được sửa ngày đã qua.", true);
-    if (!["1", "2", "3", "OFF"].includes(code || ""))
-      return notify("Chọn ca 1, 2, 3 hoặc ngày nghỉ.", true);
+    if (!board.value!.swappable.includes(code || ""))
+      return notify("Chọn ca 1, 2, 3, 1,3 hoặc ngày nghỉ.", true);
     const idx = keys.value.indexOf(key(cell));
-    if (idx >= 0) selected.value.splice(idx, 1);
-    else selected.value.push(cell);
+    if (idx >= 0) {
+      selected.value.splice(idx, 1);
+      for (const id in choices.value)
+        if (!pairs.value.some((pair) => pair.id === id))
+          delete choices.value[id];
+    } else {
+      if (
+        selected.value.length % 2 &&
+        selected.value.at(-1)?.employee_id === person.id
+      )
+        return notify("Hãy chọn hai người khác nhau.", true);
+      selected.value.push(cell);
+    }
     return;
   }
   focus.value = cell;
@@ -290,10 +338,10 @@ function edit(body: object, label: string) {
   );
 }
 function exchange() {
-  const pairs = [];
-  for (let i = 0; i < selected.value.length; i += 2)
-    pairs.push(selected.value.slice(i, i + 2));
-  edit({ pairs }, "Xác nhận đổi ca");
+  const payload = pairs.value.map(({ a, b, id }) =>
+    choices.value[id] ? [a, b, choices.value[id]] : [a, b],
+  );
+  edit({ pairs: payload }, "Xác nhận đổi ca");
 }
 function publish() {
   const revision = board.value!.revision,
@@ -476,11 +524,33 @@ function confirmReview(accept: boolean) {
           </button>
           <button class="button" @click="clear">Hủy chọn</button>
           <div v-if="selected.length" class="op-pairs">
-            <span v-for="(x, i) in selected" :key="key(x)"
-              >{{ i % 2 ? " ⇄ " : " • " }}{{ name(x.employee_id) }} ({{
-                x.day.slice(-2)
-              }})</span
-            >
+            <div v-for="pair in pairs" :key="pair.id" class="swap-pair">
+              <span>{{ pair.label }}</span>
+              <div
+                v-if="pair.options"
+                class="swap-options"
+                role="radiogroup"
+                :aria-label="pair.label"
+              >
+                <label
+                  ><input
+                    type="radio"
+                    :name="pair.id"
+                    :checked="!choices[pair.id]"
+                    @change="delete choices[pair.id]"
+                  />Đổi nguyên ô</label
+                >
+                <label v-for="(right, left) in pair.options" :key="left">
+                  <input
+                    type="radio"
+                    :name="pair.id"
+                    v-model="choices[pair.id]"
+                    :value="left"
+                  />
+                  {{ optionText(pair.a, pair.b, left, right) }}
+                </label>
+              </div>
+            </div>
           </div>
         </div>
         <div v-if="board.pending.length" class="op-pad">
@@ -513,9 +583,8 @@ function confirmReview(accept: boolean) {
           class="table-toolbar"
           :class="{ folded: !showLegend }"
         >
-          <ShiftLegend /><span
-            v-if="!proposed || board.temporary"
-            class="op-legend"
+          <ShiftLegend /><span v-if="canSwap">1,3 · Đêm + Chiều</span
+          ><span v-if="!proposed || board.temporary" class="op-legend"
             >Đã đổi so với {{ baselineLabel }}</span
           >
         </div>
@@ -567,7 +636,13 @@ function confirmReview(accept: boolean) {
           }}
         </p>
         <button
-          v-if="canSwap"
+          v-if="
+            canSwap &&
+            board.swappable.includes(
+              board.schedule[focus.day][focus.employee_id],
+            ) &&
+            (admin || focus.day >= board.today)
+          "
           class="button primary"
           @click="
             dialog = null;
@@ -687,3 +762,35 @@ function confirmReview(accept: boolean) {
     </template>
   </section>
 </template>
+
+<style scoped>
+.swap-pair,
+.swap-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.swap-options label {
+  flex-direction: row;
+  align-items: center;
+  margin: 0;
+  min-height: 36px;
+  font-size: inherit;
+  gap: 5px;
+  cursor: pointer;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: white;
+  border: 1px solid var(--line);
+}
+.swap-options label:has(:checked) {
+  border-color: var(--primary);
+  font-weight: 600;
+}
+@media (max-width: 900px) {
+  .op-pairs:has(.swap-options) {
+    max-height: 32dvh;
+  }
+}
+</style>

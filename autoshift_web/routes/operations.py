@@ -7,11 +7,12 @@ from fastapi import Depends, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import Field, StrictBool, StrictInt
 
-from ..export import export_month
-from ..official import MAX_FILE_BYTES
+from ..excel.reader import MAX_FILE_BYTES
+from ..excel.writer import export_month
 from ..operations import planning, schedules, swaps
-from ..operations.rules import Channel, Policy, policy
+from ..operations.codes import AssignmentCode
 from ..operations.state import accepting
+from ..schedule_checks.policy import CHECK_RULES, Channel, Policy, RuleSet, policy
 from ..service import Conflict
 from ..store import now
 from .schemas import Input
@@ -57,11 +58,15 @@ class Registration(Cell):
 
 class Assignment(Cell):
     note: str = Field(default="", max_length=300)
-    code: Literal["1", "2", "3", "T", "CT", "DT", "BKD", "OFF"]
+    code: AssignmentCode
+
+
+# Existing clients send two cells. The optional third value selects a merge/split.
+Pair = tuple[Cell, Cell] | tuple[Cell, Cell, Literal["1", "3", "1,3", "OFF"]]
 
 
 class Edit(Confirm):
-    pairs: list[tuple[Cell, Cell]] = Field(default_factory=list, max_length=100)
+    pairs: list[Pair] = Field(default_factory=list, max_length=100)
     cells: list[Assignment] = Field(default_factory=list, max_length=100)
     undo: StrictInt | None = None
 
@@ -76,9 +81,16 @@ def register(app, service, user, admin):
     store = service.store
 
     @app.get("/api/operations/policy")
-    def get_policy(current=Depends(admin)):
+    def get_policy(editor: bool = False, current=Depends(admin)):
         with store.connection() as conn:
-            return policy(conn)
+            saved = policy(conn)
+        if editor:
+            return {
+                "policy": saved,
+                "defaults": RuleSet(),
+                "labels": {k: v[0] for k, v in CHECK_RULES.items()},
+            }
+        return saved
 
     @app.put("/api/operations/policy")
     def put_policy(item: Policy, current=Depends(admin)):

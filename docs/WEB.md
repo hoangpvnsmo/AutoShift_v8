@@ -65,9 +65,13 @@ Sau khi anh em đổi ca xong, quản lý chọn **Công bố chính thức**. H
 
 ### 4. Đổi ca
 
-Bấm **Đổi ca**, chọn từng cặp ô trong tháng rồi xem trước. Cho phép đổi hộ hai đồng nghiệp và chọn nhiều cặp. Có thể đổi giữa ca 1, 2, 3 và ngày nghỉ. Nhân viên được sửa từ hôm nay trở đi. Quản lý có thể sửa ngày đã qua, sửa mã trực tiếp hoặc hoàn tác lần đổi gần nhất trong lịch sử. Khi lịch đã được người khác cập nhật, tải lại tháng trước khi thao tác lại.
+Bấm **Đổi ca**, chọn từng cặp ô trong tháng rồi xem trước. Cho phép đổi hộ hai đồng nghiệp và chọn nhiều cặp. Có thể đổi nguyên ô giữa ca 1, 2, 3, ca kép `1,3` và ngày nghỉ. Nhân viên được sửa từ hôm nay trở đi. Quản lý có thể sửa ngày đã qua, sửa mã trực tiếp hoặc hoàn tác lần đổi gần nhất trong lịch sử. Khi lịch đã được người khác cập nhật, tải lại tháng trước khi thao tác lại.
 
 Cả hai lịch tô **vàng nhạt** toàn bộ ô đã đổi, kể cả trong file Excel xuất ra. Lịch dự kiến so với bản công bố tạm hoặc bản Excel lãnh đạo vừa nhập gần nhất. Lịch chính thức so với thời điểm công bố chính thức. Khi công bố, các lần đổi đã thống nhất ở lịch dự kiến trở thành một phần của mốc chính thức. Đổi về đúng mã ban đầu sẽ hết màu. Bấm vào ô để xem chi tiết. Lịch tự cập nhật sau khoảng 5 giây khi không có thao tác đang mở.
+
+**Ca kép 1,3** áp dụng cho Lịch dự kiến sau công bố tạm và Lịch chính thức đang phát hành. Chọn hai người trong cùng ngày. Với ca 1 và 3, chọn gộp cho một người, người còn lại nghỉ. Với ca kép và ô nghỉ, chọn chuyển riêng ca 1 hoặc 3. Mặc định luôn là đổi nguyên ô. Các lựa chọn áp dụng riêng cho từng cặp trước khi bấm **Xem trước**. Quản lý cũng có thể chọn `1,3` trong **Sửa ô**.
+
+Một ô `1,3` được tính hai công, một đêm và một chiều. Ngày lễ tính hai công lễ. Đủ người và phụ trách xét riêng từng ca. Khi xét gối ca hôm sau, người đã đi ca kép chỉ được tính một lần trong mỗi ca. Không có kiểm tra khoảng nghỉ giữa hai ngày trong bộ kiểm tra vận hành. Nhập đúng `1,3` trong Excel, giữ định dạng văn bản của ô. Năm cột tổng bên phải là số liệu lúc xuất. Khi nhập lại, hệ thống tính lại theo các ô lịch. Ca kép không phải mã đăng ký và không truyền về Repair.
 
 ## Kiểm tra lịch vận hành
 
@@ -77,7 +81,7 @@ Trong **Cấu hình → Kiểm tra lịch vận hành**, thiết lập riêng ch
 - Số điều độ viên phụ trách theo từng ca hoặc ngưỡng tối thiểu đã chọn.
 - Số người trong ca đã trực một ca bất kỳ vào ngày trước. Kiểm tra cả biên tháng nếu có lịch liên quan. Khi thiếu lịch hôm trước, giao diện cảnh báo chưa đủ dữ liệu và yêu cầu xác nhận nếu đang bật kiểm tra.
 
-Năm dòng dưới lịch trên web và Excel giúp đối chiếu ba tiêu chí. Kiểm tra khi lưu chạy trên máy chủ. Các thao tác vận hành không chạy bộ kiểm định của bộ giải, nên quản lý cần tự xem xét các điều kiện khác như nghỉ giữa ca hay hạn mức OT. Lập kế hoạch vẫn dùng đầy đủ điều kiện của lõi.
+Năm dòng dưới lịch trên web và Excel giúp đối chiếu ba tiêu chí. Quyền phụ trách được tính theo từng ngày. Khi bật gối ca và đã có lịch ngày đầu tháng sau, Excel xuất từ lịch dự kiến hoặc chính thức có thêm dòng kiểm tra gối ca của ngày đó ở cột cuối tháng. Excel dùng dữ liệu giáp tháng và cấu hình tại thời điểm tải. Nếu có thay đổi bên ngoài file, hãy xuất lại để cập nhật. Kiểm tra khi lưu chạy trên máy chủ. Các thao tác vận hành không chạy bộ kiểm định của bộ giải, nên quản lý cần tự xem xét các điều kiện khác như nghỉ giữa ca hay hạn mức OT. Lập kế hoạch vẫn dùng đầy đủ điều kiện của lõi.
 
 Mặc định đổi trực tiếp. Nếu bật yêu cầu xác nhận, mỗi người bị thay đổi ngoài người đề nghị cần có tài khoản gắn đúng ID để đồng ý. Lịch chỉ thay đổi sau xác nhận cuối. Hủy đề nghị còn chờ trước khi công bố nếu chưa đủ người đồng ý.
 
@@ -135,13 +139,14 @@ xóa lịch, đăng ký, thay đổi nhân sự chờ và task của năm, giữ
 | HTTP, kiểm tra quyền | `autoshift_web/api.py`, `autoshift_web/routes/` |
 | Lịch dự kiến, lịch chính thức, hộp thoại | `frontend/src/components/operations/` |
 | Đăng ký, công bố tạm và thu hồi tạm | `autoshift_web/operations/planning.py` |
-| Lịch vận hành, Excel và công bố chính thức | `autoshift_web/operations/schedules.py`, `autoshift_web/official.py` |
-| Đổi ca, kiểm tra, phiên bản | `autoshift_web/operations/swaps.py`, `rules.py`, `state.py` |
+| Lịch vận hành, Excel và công bố chính thức | `autoshift_web/operations/schedules.py`, `autoshift_web/excel/reader.py` |
+| Đổi ca, phiên bản | `autoshift_web/operations/swaps.py`, `state.py` |
 | Nhân sự, lễ, task ngoài giờ | `autoshift_web/catalog.py` |
 | SQL, đọc/ghi phiên bản | `autoshift_web/schema.sql`, `store.py` |
 | Chạy CP-SAT ở tiến trình riêng | `autoshift_web/jobs.py`, `worker.py` |
 | Thông số và danh mục mục tiêu web | `autoshift_web/config.py` |
-| Màu, cột của Excel | `autoshift_web/export.py` |
+| Màu, cột của Excel | `autoshift_web/excel/styles.py`, `writer.py` |
+| Quy tắc vận hành | `autoshift_web/schedule_checks/` gồm `policy.py` (cấu hình và thứ tự), `requirements.py` (dữ liệu), `checker.py` (web), `excel.py` (công thức) |
 | Thuật toán, rule cứng, validator | `autoshift/` như trước |
 
 FastAPI chỉ gọi các dịch vụ Python. `autoshift/` không import web hay frontend.

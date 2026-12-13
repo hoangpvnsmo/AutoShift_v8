@@ -8,6 +8,8 @@ from zipfile import BadZipFile, ZipFile
 
 from openpyxl import load_workbook
 
+from ..operations.codes import CODES, DOUBLE
+
 MAX_FILE_BYTES = 5 * 1024 * 1024
 
 
@@ -90,11 +92,15 @@ def read_schedule(content, filename, month, reference):
                 code = cell.value
                 if code is None or str(code).strip() == "":
                     code = "OFF"
+                elif code == 1.3:  # Excel using a decimal comma on pasted values
+                    code = DOUBLE
                 elif not isinstance(code, bool) and code in (1, 2, 3):
                     code = str(int(code))
                 else:
                     code = str(code).strip().upper().replace("Đ", "D")
-                if code not in ("1", "2", "3", "T", "CT", "DT", "BKD", "OFF"):
+                if code == "1, 3":
+                    code = DOUBLE
+                if code not in CODES:
                     raise ValueError(f"Mã ca tại ô {cell.coordinate} không đọc được.")
                 d = f"{month}-{day:02}"
                 if employee in reference[d]:

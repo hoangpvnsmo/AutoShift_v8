@@ -277,7 +277,7 @@ def test_legacy_leader_workbook_is_staged_and_recoverable(web):
 
 def test_boundary_uses_published_neighbor_and_detects_break_on_following_day(web):
     c, app, ctx, schedule, _ = web
-    from autoshift_web.operations.rules import check
+    from autoshift_web.schedule_checks.checker import check
 
     store = app.state.store
     with store.connection(write=True) as conn:
