@@ -188,6 +188,15 @@ def run():
             assert grid.locator(".total-changed").count() > 0
             page.locator(".schedule-scroll").evaluate("(e)=>e.scrollLeft=e.scrollWidth")
             snapshot("repair-totals")
+            page.set_viewport_size({"width": 390, "height": 844})
+            button("Mở rộng bảng lịch").click()
+            assert not page.locator(".job-banner").is_visible()
+            assert page.locator(".schedule-scroll").is_visible()
+            button("Thu nhỏ bảng lịch").click()
+            page.set_viewport_size({"width": 1360, "height": 880})
+            page.wait_for_function(
+                "document.querySelector('.workspace').getBoundingClientRect().left === document.querySelector('.sidebar').offsetWidth"
+            )
             collapse_menu()
             page.set_viewport_size({"width": 1600, "height": 1000})
             snapshot("menu-collapsed")
@@ -206,7 +215,9 @@ def run():
                 headers={"x-csrf-token": token},
             )
             assert result.ok, result.text()
-            employee = browser.new_page(viewport={"width": 1360, "height": 880})
+            employee = browser.new_page(
+                viewport={"width": 1360, "height": 880}, has_touch=True
+            )
             employee.set_default_timeout(16000)
             employee.on("pageerror", lambda exc: errors.append(str(exc)))
             employee.goto(base)
@@ -223,8 +234,10 @@ def run():
             other = employee.locator(
                 '.schedule-table button[aria-label^="Demo 01, 2027-01-13,"]'
             )
-            other.click()
-            employee.locator("dialog .dialog-footer .primary").click()
+            employee.set_viewport_size({"width": 390, "height": 844})
+            employee.get_by_role("button", name="Mở rộng bảng lịch").tap()
+            other.tap()
+            employee.locator("dialog .dialog-footer .primary").tap()
             employee.locator("dialog").wait_for(state="hidden")
             button("Xem đăng ký mới").wait_for()
             assert button("Công bố tạm").is_disabled()
@@ -245,6 +258,7 @@ def run():
             employee.locator("dialog").wait_for(state="hidden")
             cell(1, 13).wait_for(state="detached")
             assert "1 ô" in page.locator(".repair-registrations").inner_text()
+            employee.set_viewport_size({"width": 1360, "height": 880})
             employee.get_by_role("button", name="Lịch chính thức", exact=True).click()
             print("Synced staff registration, edit, cancellation and stale Repair")
             button("Chạy repair").click()
@@ -314,6 +328,10 @@ def run():
             def exchange_and_check(expected, channel):
                 button("Đổi ca").click()
                 cell(i, day).click()
+                if channel == "official" and not expected:
+                    button("Mở rộng bảng lịch").tap()
+                    page.set_viewport_size({"width": 852, "height": 393})
+                    assert page.locator("td.cell-picked").count() == 1
                 cell(j, day).click()
                 button("Xem trước · 2 ô").click()
                 page.locator("dialog").wait_for()
@@ -425,8 +443,35 @@ def run():
             print("Staff auto-received publication")
             for expected in (2, 0):
                 if not expected:
+                    grid = page.locator(".schedule-scroll")
                     page.set_viewport_size({"width": 390, "height": 844})
+                    button("Mở menu").wait_for()
+                    page.wait_for_function(
+                        "document.querySelector('.workspace').getBoundingClientRect().left === 0"
+                    )
+                    grid.evaluate("e=>e.scrollTo(0,0)")
+                    assert not page.locator(".id-col").first.is_visible()
+                    assert not page.locator(".shift-legend").is_visible()
+                    snapshot("phone-portrait")
+                    button("Chú thích").tap()
+                    page.locator(".shift-legend").wait_for()
+                    button("Chú thích").tap()
+                    page.set_viewport_size({"width": 852, "height": 393})
+                    assert grid.evaluate("e=>e.clientWidth===innerWidth")
+                    assert page.locator(".sidebar").evaluate("e=>e.inert")
+                    grid.evaluate("e=>e.scrollLeft=e.scrollWidth")
+                    snapshot("phone-landscape")
+                    height = grid.bounding_box()["height"]
+                    button("Mở rộng bảng lịch").tap()
+                    assert grid.bounding_box()["height"] > height
+                    assert grid.evaluate("e=>e.scrollLeft>0")
+                    assert page.locator("thead .name-col").bounding_box()["x"] == 0
+                    snapshot("phone-expanded")
+                    page.set_viewport_size({"width": 390, "height": 844})
+                    button("Thu nhỏ bảng lịch").tap()
+                    grid.evaluate("e=>e.scrollTo(0,0)")
                 exchange_and_check(expected, "official")
+            button("Thu nhỏ bảng lịch").tap()
             page.set_viewport_size({"width": 390, "height": 844})
             snapshot("mobile")
             button("Mở menu").click()
@@ -510,6 +555,16 @@ def run():
             page.get_by_text("Đã ghi nhận 2 giờ", exact=True).wait_for()
             assert page.locator("table").last.locator("tbody tr").count() == 1
             print("PASS overtime entry, hours, filters and cancellation")
+            button("Thống kê").click()
+            page.locator(".reports .statistics-table tbody tr").first.wait_for()
+            button("Tổng hợp CT và ĐT").click()
+            page.locator(".reports tbody button").first.click()
+            assert page.get_by_label("Lọc điều độ viên").input_value()
+            page.get_by_label("Loại đăng ký").select_option("DT")
+            with page.expect_download() as download:
+                page.locator(".reports").get_by_role("link", name="Xuất Excel").click()
+            assert download.value.suggested_filename.endswith(".xlsx")
+            print("PASS annual and official reports, detail filters and Excel")
             assert not errors, errors
             print(
                 "PASS registration, worker, preview, export/import, publication, swap, yellow, revert, mobile"

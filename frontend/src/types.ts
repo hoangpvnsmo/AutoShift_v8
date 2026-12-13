@@ -7,6 +7,7 @@ export type Page =
   | "personnel"
   | "settings"
   | "overtime"
+  | "reports"
   | "history";
 export type Workflow =
   | "annual"
@@ -228,6 +229,8 @@ export interface PickedCell {
   employee_id: number;
 }
 export interface Change extends PickedCell {
+  old_note?: string;
+  note?: string;
   old: string;
   code: string;
 }
@@ -246,6 +249,7 @@ export interface OpEvent {
   filename?: string;
 }
 export interface Board extends MonthView {
+  notes?: Record<string, string>;
   revision: number;
   epoch: number;
   temporary: boolean;

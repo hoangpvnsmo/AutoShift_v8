@@ -178,7 +178,9 @@ function cell(person: Person, day: string) {
       <tbody v-for="group in groups" :key="group.name">
         <tr v-if="group.people.length" class="group-row">
           <td :colspan="data.days.length + 2 + totalLabels.length">
-            {{ group.name }} <span>· {{ group.people.length }} người</span>
+            <div class="group-label">
+              {{ group.name }} <span>· {{ group.people.length }} người</span>
+            </div>
           </td>
         </tr>
         <tr
@@ -194,7 +196,7 @@ function cell(person: Person, day: string) {
         >
           <td class="pin id-col">{{ person.id }}</td>
           <td class="pin name-col">
-            <span class="person-name"
+            <span class="person-name" :title="person.name"
               ><Star
                 v-if="person.leader"
                 :size="12"

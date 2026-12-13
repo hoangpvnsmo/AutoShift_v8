@@ -22,6 +22,12 @@ VS Code rồi mở lại để nhận PATH mới.
 
 Bấm **☰** ở góc trên bên trái để ẩn hoặc hiện menu. Trên máy tính, bảng lịch sẽ mở rộng khi ẩn menu và trình duyệt ghi nhớ lựa chọn khi tải lại trang. Trên điện thoại, menu mở phủ lên lịch và tự đóng khi chọn mục. Bạn cũng có thể nhấn **Esc** hoặc chạm ra ngoài để đóng.
 
+### Xem lịch trên điện thoại
+
+Vuốt ngang để xem các ngày và năm cột tổng cuối tháng. Khi cuộn, tên điều độ viên và tiêu đề ngày đứng yên. Cột ID được ẩn. Bấm **Chú thích** để xem mã ca và màu sắc.
+
+Trên **Lịch chính thức**, **Lịch dự kiến** và **Kế hoạch tháng**, nút mở rộng ở góc trên bên phải dành phần lớn màn hình cho bảng. Khi đổi ca, bấm **Đổi ca** trước rồi mở rộng nếu cần. Có thể xoay điện thoại giữa lúc chọn hai ô. Bấm **Thu nhỏ** để hiện lại các công cụ.
+
 ## Quy trình tháng
 
 | Màn hình | Người dùng | Công việc |
@@ -78,6 +84,14 @@ Mặc định đổi trực tiếp. Nếu bật yêu cầu xác nhận, mỗi ng
 ## Nâng cấp từ phiên bản web trước
 
 Sao lưu SQLite trước khi chạy. Khi mở lần đầu, hệ thống nâng cấu trúc web lên phiên bản 4. Bản nâng cấp giữ các phiên bản tháng cũ. Từ đây, đổi ca, sửa ô và hoàn tác chỉ ghi các ô khác mốc cùng nhật ký. Công bố chính thức lưu một mốc nếu lịch chưa từng tồn tại. Không chạy mã cũ với CSDL đã nâng cấp. Lịch thực hiện đã lưu được chuyển sang chính thức. File lãnh đạo cũ chưa phát hành nằm ở lịch dự kiến để quản lý rà soát. Giữ bản Repair cũ làm nguồn kế hoạch. Các tích hợp gọi API tháng cũ cần chuyển sang nhóm /api/operations cho lịch vận hành.
+
+## Thống kê
+
+Nhân viên và quản lý đều xem được số liệu của tất cả điều độ viên và xuất Excel ba trang tính. Năm và điều độ viên áp dụng cho cả ba bảng. Bộ lọc tháng, nhóm chỉ áp dụng cho hai bảng lịch chính thức. Bộ lọc loại chỉ áp dụng cho chi tiết. Khi xuất, các bộ lọc đang hiển thị được áp dụng theo phạm vi trên.
+
+- **Tổng hợp công** dùng chung phép tính và bảng với Kế hoạch năm. Tháng đã chốt lấy bản Repair, tháng còn lại lấy kế hoạch năm. Việc sửa lịch của lãnh đạo và đổi ca không làm thay đổi bảng này.
+- **Tổng hợp CT và ĐT** dùng lịch chính thức đang công bố, gồm cả chỉnh sửa mới nhất. Tháng thu hồi được loại khỏi báo cáo. Nhóm đi ca xét theo từng ngày. Bấm tiêu đề để sắp xếp và bấm tên để xem chi tiết. Tổng CT + ĐT tính theo ngày, loại trừ BKĐ.
+- **Chi tiết** gộp các ngày liên tiếp cùng người, loại và nội dung trong phạm vi lọc thành một đợt. Một đợt qua hai tháng có thể được tính ở cả hai khi xem từng tháng riêng lẻ. Sửa ô CT, ĐT yêu cầu nhập nội dung. Báo cáo ưu tiên nội dung sửa trực tiếp, sau đó lấy từ đăng ký trùng người, ngày và loại. Nếu thiếu sẽ hiện “Chưa cập nhật”.
 
 ## Thêm giờ
 

@@ -444,9 +444,11 @@ class Service:
             if not schedule:
                 return []
             ctx = self.context(conn, year)
-            rows = self.statistics(ctx, schedule)
+            return self.annual_totals(ctx, schedule)
+
+    def annual_totals(self, ctx, schedule):
         people = {}
-        for row in rows:
+        for row in self.statistics(ctx, schedule):
             target = people.setdefault(
                 row["employee_id"],
                 {

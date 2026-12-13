@@ -23,7 +23,40 @@ def _source(store, conn, info, channel):
 def _commit(store, conn, info, channel, actor, base, roster, changes, label):
     field = deltas.FIELDS[channel][1]
     record(store, conn, info, channel, label, actor, None, None, changes)
-    update(conn, info, **{field: deltas.pack(base, roster)})
+    notes = deltas.overrides(info, channel)
+    for change in changes:
+        key = f"{change['day']}:{change['employee_id']}"
+        if change.get("manual"):
+            notes[key] = change["note"]
+        else:
+            notes.pop(key, None)
+    update(conn, info, **{field: deltas.pack(base, roster, notes)})
+
+
+def _edited_cells(conn, info, channel, before, roster, edits):
+    """Include note-only edits and retain provenance for undo."""
+    month = info["month"]
+    overrides = deltas.overrides(info, channel)
+    old_notes = deltas.cell_notes(conn, month, before, overrides)
+    defaults = deltas.cell_notes(conn, month, roster, {})
+    changes = []
+    for (day, pid), note in edits.items():
+        key = f"{day}:{pid}"
+        old, code = before[day][pid], roster[day][pid]
+        previous = old_notes.get(key, "")
+        current = note or defaults.get(key, "")
+        if old == code and previous == current:
+            continue
+        change = dict(day=day, employee_id=pid, old=old, code=code)
+        if previous or current:
+            change.update(
+                old_note=previous,
+                note=current,
+                old_manual=key in overrides,
+                manual=bool(note and note != defaults.get(key)),
+            )
+        changes.append(change)
+    return changes
 
 
 def edit(service, month, channel, item, user):
@@ -37,6 +70,7 @@ def edit(service, month, channel, item, user):
         guard(info, item.revision)
         base, before = _source(store, conn, info, channel)
         roster = deepcopy(before)
+        edits = {}
         if item.undo:
             last = store.one(
                 conn,
@@ -57,6 +91,9 @@ def edit(service, month, channel, item, user):
                 if roster[day][person] != change["code"]:
                     raise Conflict("Ô đã thay đổi sau lần sửa này.")
                 roster[day][person] = change["old"]
+                edits[day, person] = (
+                    change["old_note"] if change.get("old_manual") else None
+                )
             action = "Hoàn tác"
         elif item.cells:
             if not admin:
@@ -64,6 +101,10 @@ def edit(service, month, channel, item, user):
             for cell in item.cells:
                 if cell.employee_id not in roster.get(cell.day, {}):
                     raise ValueError("Sai ô lịch.")
+                note = cell.note.strip() if cell.code in ("CT", "DT") else None
+                if note == "":
+                    raise ValueError("Cần nhập nội dung công tác hoặc đào tạo.")
+                edits[cell.day, cell.employee_id] = note
                 roster[cell.day][cell.employee_id] = cell.code
             action = "Sửa lịch"
         else:
@@ -79,7 +120,11 @@ def edit(service, month, channel, item, user):
                 left, right = roster[a.day], roster[b.day]
                 i, j = a.employee_id, b.employee_id
                 left[i], right[j] = right[j], left[i]
-        changes = differences(before, roster)
+        changes = (
+            _edited_cells(conn, info, channel, before, roster, edits)
+            if edits
+            else differences(before, roster)
+        )
         if not changes:
             raise ValueError("Lịch chưa có thay đổi.")
         if not admin and any(x["day"] < now()[:10] for x in changes):

@@ -8,6 +8,7 @@ import ShiftLegend from "../ShiftLegend.vue";
 import { cellKey, registrationCells } from "./registrations";
 
 const props = defineProps<{ data: MonthView; result: boolean }>();
+const showLegend = ref(false);
 const rows = computed(() => props.data.registrations);
 const cells = computed(() => registrationCells(rows.value));
 const counts = computed(() =>
@@ -45,7 +46,14 @@ watch(
         Xem chi tiết
       </button>
     </div>
-    <ShiftLegend />
+    <button
+      class="button legend-toggle"
+      :aria-expanded="showLegend"
+      @click="showLegend = !showLegend"
+    >
+      Chú thích
+    </button>
+    <ShiftLegend :class="{ folded: !showLegend }" />
   </div>
   <ScheduleGrid
     v-if="data.version_id"

@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import AppBrand from "./components/AppBrand.vue";
-import { computed, defineAsyncComponent, onMounted, reactive, ref } from "vue";
 import {
+  computed,
+  defineAsyncComponent,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+} from "vue";
+import {
+  ChartColumn,
   CalendarDays,
   CalendarClock,
   UserRound,
@@ -14,6 +22,8 @@ import {
   LoaderCircle,
   LogOut,
   Menu,
+  Maximize2,
+  Minimize2,
   Scale,
   Settings2,
   ShieldCheck,
@@ -47,6 +57,7 @@ const views = {
   personnel: defineAsyncComponent(() => import("./views/PersonnelView.vue")),
   settings: defineAsyncComponent(() => import("./views/SettingsView.vue")),
   overtime: defineAsyncComponent(() => import("./views/OvertimeView.vue")),
+  reports: defineAsyncComponent(() => import("./views/ReportsView.vue")),
   history: defineAsyncComponent(() => import("./views/HistoryView.vue")),
 };
 const navigation = [
@@ -69,6 +80,7 @@ const navigation = [
     icon: Settings2,
   },
   { id: "overtime" as Page, label: "Thêm giờ", icon: Clock3 },
+  { id: "reports" as Page, label: "Thống kê", icon: ChartColumn },
   {
     id: "history" as Page,
     label: "Lịch sử",
@@ -82,6 +94,7 @@ const networkError = ref("");
 const authError = ref("");
 const busy = ref(false);
 const {
+  mobile,
   expanded,
   drawerOpen,
   menuLabel,
@@ -90,6 +103,10 @@ const {
   toggleMenu,
   closeDrawer,
 } = useSidebar();
+const tableOnly = ref(false);
+watch([mobile, () => state.page, () => state.month], () => {
+  tableOnly.value = false;
+});
 const showJobMonitor = computed(
   () => admin.value && (state.page === "monthly" || state.page === "annual"),
 );
@@ -311,9 +328,15 @@ function go(page: Page) {
         </div>
       </div>
     </aside>
-    <div class="workspace" :inert="drawerOpen">
+    <div
+      class="workspace"
+      :class="{ 'table-only': tableOnly }"
+      :inert="drawerOpen"
+      @keydown.esc="tableOnly = false"
+    >
       <header class="workspace-header">
         <button
+          v-if="!tableOnly"
           ref="toggleButton"
           class="icon-button menu-toggle"
           aria-controls="main-sidebar"
@@ -325,10 +348,26 @@ function go(page: Page) {
           <Menu :size="21" />
         </button>
         <JobMonitor v-if="showJobMonitor" />
-        <span v-else class="workspace-title"
-          >NSMO <span>·</span>
-          {{ navigation.find((item) => item.id === state.page)?.label }}</span
+        <span v-if="!showJobMonitor || tableOnly" class="workspace-title"
+          ><template v-if="!tableOnly">NSMO <span>·</span> </template>
+          {{ navigation.find((item) => item.id === state.page)?.label }}
+          <template v-if="tableOnly">
+            · Tháng {{ state.month.slice(5) }}/{{ state.year }}</template
+          >
+        </span>
+        <button
+          v-if="mobile"
+          class="icon-button expand-table"
+          :aria-label="tableOnly ? 'Thu nhỏ bảng lịch' : 'Mở rộng bảng lịch'"
+          :aria-pressed="tableOnly"
+          @click="tableOnly = !tableOnly"
         >
+          <Minimize2 v-if="tableOnly" :size="19" /><Maximize2
+            v-else
+            :size="19"
+          />
+          <span v-if="tableOnly">Thu nhỏ</span>
+        </button>
       </header>
       <div class="workspace-content">
         <component :is="views[state.page]" v-if="canView(state.page)" />

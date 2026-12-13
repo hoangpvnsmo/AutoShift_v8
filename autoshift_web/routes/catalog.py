@@ -1,7 +1,10 @@
 """HTTP endpoints for catalog."""
 
-from fastapi import Depends
+from typing import Literal
 
+from fastapi import Depends, Query, Response
+
+from ..reports import build_report, export_report
 from .schemas import Action, Calendar, Clear, NewYear, Personnel, Task
 
 
@@ -74,13 +77,36 @@ def register(app, store, service, catalog, user, admin):
         )
         return {"ok": True}
 
-    def overtime_user(current=Depends(user)):
+    def staff_user(current=Depends(user)):
         if current["role"] not in ("admin", "employee"):
-            raise PermissionError("Chỉ nhân viên và quản lý được truy cập Thêm giờ.")
+            raise PermissionError(
+                "Chỉ nhân viên và quản lý được truy cập chức năng này."
+            )
         return current
 
+    @app.get("/api/years/{year}/reports")
+    def reports(
+        year: int,
+        month: int | None = Query(None, ge=1, le=12),
+        employee: int | None = None,
+        group: Literal["SHIFT", "ADMIN"] | None = None,
+        code: Literal["CT", "DT"] | None = None,
+        excel: bool = False,
+        current=Depends(staff_user),
+    ):
+        report = build_report(service, year, month, employee, group, code)
+        if not excel:
+            return report
+        return Response(
+            export_report(report),
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={
+                "Content-Disposition": f'attachment; filename="AutoShift-ThongKe-{year}.xlsx"'
+            },
+        )
+
     @app.get("/api/years/{year}/tasks")
-    def tasks(year: int, current=Depends(overtime_user)):
+    def tasks(year: int, current=Depends(staff_user)):
         rows = catalog.tasks(year)
         if current["role"] != "admin":
             for row in rows:
@@ -88,7 +114,7 @@ def register(app, store, service, catalog, user, admin):
         return rows
 
     @app.get("/api/years/{year}/overtime-statistics")
-    def overtime_stats(year: int, current=Depends(overtime_user)):
+    def overtime_stats(year: int, current=Depends(staff_user)):
         # Keep the rest of the annual planning report restricted to managers.
         return [
             {key: row[key] for key in ("employee_id", "name", "shift_ot_minutes")}
@@ -96,7 +122,7 @@ def register(app, store, service, catalog, user, admin):
         ]
 
     @app.post("/api/years/{year}/tasks")
-    def add_task(year: int, payload: Task, current=Depends(overtime_user)):
+    def add_task(year: int, payload: Task, current=Depends(staff_user)):
         catalog.save_task(
             year,
             payload.employee_id,

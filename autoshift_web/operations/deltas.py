@@ -8,8 +8,25 @@ FIELDS = {
 }
 
 
-def pack(base, live):
-    """Keep only cells whose final code differs from the anchor."""
+def overrides(info, channel):
+    return decode(info[FIELDS[channel][1]]).get("_notes", {})
+
+
+def cell_notes(conn, month, schedule, overrides):
+    """Manual notes take precedence over matching registration notes."""
+    notes = {
+        f"{day}:{pid}": note.strip()
+        for day, pid, code, note in conn.execute(
+            "SELECT day,employee_id,code,note FROM registrations WHERE month=? AND code IN ('CT','DT')",
+            (month,),
+        )
+        if schedule.get(day, {}).get(pid) == code and note
+    }
+    return notes | overrides
+
+
+def pack(base, live, notes=None):
+    """Store only code differences and manual notes, including note-only edits."""
     if base.keys() != live.keys():
         raise ValueError("Lịch khác phạm vi ngày.")
     delta = {}
@@ -19,6 +36,8 @@ def pack(base, live):
         changed = {i: code for i, code in row.items() if base[day][i] != code}
         if changed:
             delta[day] = changed
+    if notes:
+        delta["_notes"] = notes
     return encode(delta)
 
 
@@ -26,7 +45,9 @@ def load(store, conn, info, channel):
     anchor, field = FIELDS[channel]
     base = store.version(conn, info[anchor])[1]
     live = base.copy()
-    for day, changes in roster(decode(info[field])).items():
+    delta = decode(info[field])
+    delta.pop("_notes", None)
+    for day, changes in roster(delta).items():
         if day not in base or not changes.keys() <= base[day].keys():
             raise ValueError("Ô thay đổi nằm ngoài lịch gốc.")
         live[day] = {**base[day], **changes}

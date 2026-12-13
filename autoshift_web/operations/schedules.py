@@ -146,6 +146,7 @@ def board(service, conn, month, channel, admin):
         before=baseline,
         statistics=list(monthly_totals(ctx, schedule, people)),
         changed=changed,
+        notes=deltas.cell_notes(conn, month, schedule, deltas.overrides(info, channel)),
         registrations=registrations,
         days=[
             dict(
@@ -194,7 +195,9 @@ def publish(service, month, item, actor):
             info,
             epoch=info["epoch"],
             current=vid,
-            official_changes_json="{}",
+            official_changes_json=deltas.pack(
+                roster, roster, deltas.overrides(info, "proposed")
+            ),
             baseline=vid,
             is_open=0,
             deadline=None,
@@ -240,7 +243,11 @@ def recall(service, month, item, actor):
             info,
             current=None,
             baseline=None,
-            proposal_changes_json=deltas.pack(base, selected),
+            proposal_changes_json=deltas.pack(
+                base,
+                selected,
+                deltas.overrides(info, "official" if item.keep else "proposed"),
+            ),
             official_changes_json="{}",
             is_open=0,
         )
@@ -276,12 +283,15 @@ def workbook(service, month, content, filename, revision, preview, accept, actor
                 PurePosixPath(filename.replace(chr(92), "/")).name[:255],
                 content,
             )
+            notes = deltas.overrides(info, "proposed")
+            for cell in changes:
+                notes.pop(f"{cell['day']}:{cell['employee_id']}", None)
             update(
                 conn,
                 info,
                 proposal=vid,
                 proposal_baseline=vid,
-                proposal_changes_json="{}",
+                proposal_changes_json=deltas.pack(roster, roster, notes),
                 imported=1,
             )
         return dict(changes=changes, checks=result)

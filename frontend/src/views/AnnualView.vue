@@ -323,8 +323,8 @@ async function inspect(month: string) {
         <div>
           <h2>Tổng hợp công năm {{ state.year }}</h2>
           <p class="muted small-text">
-            Lịch công bố mới nhất từng tháng; tháng chưa công bố dùng kế hoạch
-            năm. Công lễ là phần nằm trong công cơ bản.
+            Dùng bản Repair đã chốt của từng tháng, các tháng còn lại lấy từ kế
+            hoạch năm. Công lễ là phần nằm trong công cơ bản.
           </p>
         </div>
       </div>

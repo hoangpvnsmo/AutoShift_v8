@@ -11,6 +11,7 @@ const validPages: Page[] = [
   "personnel",
   "settings",
   "overtime",
+  "reports",
   "history",
 ];
 const initial = location.hash.slice(1) as Page;
@@ -31,7 +32,7 @@ export function canView(page: Page) {
   return (
     admin.value ||
     ["schedule", "proposed", "account"].includes(page) ||
-    (page === "overtime" && state.user?.role === "employee")
+    (["overtime", "reports"].includes(page) && state.user?.role === "employee")
   );
 }
 export const toast = reactive({ message: "", error: false });

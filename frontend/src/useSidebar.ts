@@ -10,7 +10,9 @@ import {
 const preference = "autoshift.sidebar.collapsed";
 
 export function useSidebar() {
-  const smallScreen = window.matchMedia("(max-width: 760px)");
+  const smallScreen = window.matchMedia(
+    "(max-width: 760px), (max-width: 1000px) and (max-height: 540px) and (pointer: coarse)",
+  );
   const mobile = ref(smallScreen.matches);
   const drawerOpen = ref(false);
   const collapsed = ref(false);
@@ -54,6 +56,7 @@ export function useSidebar() {
   onMounted(() => smallScreen.addEventListener("change", resize));
   onBeforeUnmount(() => smallScreen.removeEventListener("change", resize));
   return {
+    mobile,
     expanded,
     drawerOpen,
     menuLabel,

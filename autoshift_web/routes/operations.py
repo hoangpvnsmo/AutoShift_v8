@@ -56,6 +56,7 @@ class Registration(Cell):
 
 
 class Assignment(Cell):
+    note: str = Field(default="", max_length=300)
     code: Literal["1", "2", "3", "T", "CT", "DT", "BKD", "OFF"]
 
 

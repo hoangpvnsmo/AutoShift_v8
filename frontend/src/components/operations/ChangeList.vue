@@ -12,7 +12,11 @@ defineProps<{ board: Board; items: Change[] }>();
           board.employees.find((p) => p.id === x.employee_id)?.name ||
           x.employee_id
         }}</span
-      ><b>{{ codeText(x.old) || "OFF" }} → {{ codeText(x.code) || "OFF" }}</b>
+      ><b
+        >{{ codeText(x.old) || "OFF"
+        }}{{ x.old_note ? " · " + x.old_note : "" }} →
+        {{ codeText(x.code) || "OFF" }}{{ x.note ? " · " + x.note : "" }}</b
+      >
     </div>
   </div>
 </template>

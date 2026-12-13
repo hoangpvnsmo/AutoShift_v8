@@ -1,0 +1,440 @@
+/* Keep this breakpoint in sync with useSidebar.ts. */
+@media (max-width: 760px),
+  (max-width: 1000px) and (max-height: 540px) and (pointer: coarse) {
+  /* Let the grid reach the screen edges. Keep controls and names clear of cutouts. */
+  :root {
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  body {
+    -webkit-text-size-adjust: 100%;
+  }
+  .workspace {
+    margin-left: 0;
+    padding: env(safe-area-inset-top, 0px) var(--safe-right) var(--safe-bottom)
+      var(--safe-left);
+  }
+  .sidebar {
+    padding: env(safe-area-inset-top, 0px) 0 var(--safe-bottom) var(--safe-left);
+    width: calc(var(--sidebar-width) + var(--safe-left));
+  }
+  .dialog,
+  .dialog.wide {
+    max-width: calc(100vw - var(--safe-left) - var(--safe-right) - 16px);
+  }
+  .app-shell {
+    --sidebar-width: 220px;
+  }
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    border: 0;
+    background: #102d4066;
+    z-index: 29;
+  }
+  .workspace-header {
+    min-height: 44px;
+    padding: 6px 12px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .workspace-content {
+    padding: 12px 10px 0;
+  }
+  .eyebrow {
+    font-size: 0.66rem;
+  }
+  .panel-toolbar {
+    padding: 12px;
+    gap: 9px;
+  }
+  .panel-toolbar > .actions {
+    margin-left: 0;
+  }
+  .table-toolbar {
+    padding: 10px 12px;
+  }
+  .panel-footer {
+    padding: 11px 12px;
+  }
+  .job-banner {
+    gap: 7px;
+    padding: 4px 8px;
+    min-height: 32px;
+  }
+  .job-banner strong {
+    font-size: 0.78rem;
+  }
+  .job-banner > .badge {
+    display: none;
+  }
+  .banner-actions {
+    gap: 5px;
+  }
+  .banner-actions .button {
+    font-size: 0.74rem;
+    padding: 5px 7px;
+  }
+  .banner-actions .button svg {
+    display: none;
+  }
+  .job-banner > svg {
+    width: 15px;
+  }
+  .months-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 12px;
+    gap: 9px;
+  }
+  .month-card {
+    padding: 12px 10px;
+    min-height: 120px;
+    gap: 10px;
+  }
+  .month-card-header strong {
+    font-size: 0.91rem;
+  }
+  .month-card-header > svg {
+    display: none;
+  }
+  .month-card-status,
+  .month-card .small-text {
+    font-size: 0.75rem;
+  }
+  .overview-line {
+    font-size: 0.78rem;
+    padding: 13px 13px 0;
+    gap: 10px;
+  }
+  .tab-bar {
+    gap: 18px;
+    padding: 0 12px;
+  }
+  .tab-bar > button {
+    font-size: 0.84rem;
+  }
+  .inline-note {
+    font-size: 0.82rem;
+    padding: 10px 12px;
+  }
+  .workspace-footer {
+    font-size: 0.66rem;
+    flex-wrap: wrap;
+  }
+  /* Shared schedule controls and cells */
+  .workspace:has(.schedule-panel > .schedule-scroll) .expand-table,
+  .table-only .expand-table {
+    display: inline-flex;
+    margin-left: auto;
+    width: auto;
+    min-width: 36px;
+    height: 36px;
+    gap: 5px;
+    color: var(--primary);
+    font-weight: 600;
+  }
+  .schedule-panel {
+    margin-inline: calc(0px - var(--safe-left)) calc(0px - var(--safe-right));
+    border-inline: 0;
+    border-radius: 0;
+  }
+  .workspace-content:has(.schedule-panel) {
+    padding: 0;
+  }
+  .page:has(.schedule-panel) + .workspace-footer {
+    padding-inline: 10px;
+  }
+  .schedule-panel > :not(.schedule-scroll) {
+    padding-inline: calc(6px + var(--safe-left)) calc(6px + var(--safe-right));
+  }
+  .schedule-panel .panel-toolbar {
+    gap: 6px;
+    min-height: 0;
+    padding-block: 5px;
+  }
+  .schedule-panel .month-picker select {
+    font-size: clamp(12px, 3.75vw, 14px);
+  }
+  .schedule-panel .button {
+    font-size: 13px;
+    gap: 4px;
+    padding: 6px 9px;
+  }
+  .board-month h2,
+  .today-link span,
+  .board-month .month-picker > svg,
+  .folded,
+  .schedule-table .id-col {
+    display: none;
+  }
+  .board-month .month-picker {
+    gap: 0;
+  }
+  .board-month select {
+    padding: 0 22px 0 3px;
+    background-position: right 4px center;
+  }
+  .board-month .icon-button {
+    width: clamp(30px, 9vw, 34px);
+    height: 36px;
+  }
+  .board-month .badge {
+    margin-left: auto;
+  }
+  .board-actions .muted {
+    font-size: 12px;
+  }
+  .legend-toggle.button {
+    display: inline-flex;
+  }
+  .legend-toggle[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+  }
+  .shift-legend {
+    font-size: 12px;
+  }
+  .schedule-scroll {
+    max-height: 75dvh;
+    padding-right: var(--safe-right);
+  }
+  .schedule-table {
+    --name-width: clamp(104px, 32vw, 150px);
+    font-size: 13px;
+  }
+  .schedule-table thead th[rowspan]:not(.pin) {
+    width: 42px;
+  }
+  .schedule-table .name-col {
+    width: calc(var(--name-width) + var(--safe-left));
+    min-width: calc(var(--name-width) + var(--safe-left));
+    padding: 3px 4px 3px calc(6px + var(--safe-left));
+    left: 0;
+    font-size: 12px;
+  }
+  .person-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    gap: 3px;
+  }
+  .group-label {
+    position: sticky;
+    left: calc(6px + var(--safe-left));
+    width: max-content;
+  }
+  .schedule-table .group-row td {
+    font-size: 11px;
+  }
+  .schedule-table .day-cell,
+  .schedule-table .op-check {
+    height: 38px;
+  }
+  .day-cell .cell-content {
+    font-size: 14px;
+  }
+  .schedule-table .op-check button {
+    min-height: 36px;
+  }
+  .calendar-board .schedule-scroll {
+    max-height: calc(100dvh - 146px - var(--safe-bottom));
+  }
+  .op-select {
+    font-size: 12px;
+  }
+  .op-pairs {
+    max-height: 16dvh;
+    overflow: auto;
+  }
+  /* Keep the same scroll container and selection while expanded. */
+  .table-only {
+    position: fixed;
+    inset: 0;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    background: white;
+  }
+  .table-only .workspace-header {
+    min-height: 40px;
+    padding: 2px 6px;
+    font-size: 13px;
+  }
+  .table-only .workspace-content,
+  .table-only .page {
+    display: contents;
+  }
+  .table-only .schedule-panel {
+    margin-bottom: 0;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .table-only .schedule-panel > :not(.schedule-scroll, .op-select),
+  .table-only .job-banner,
+  .table-only .workspace-footer {
+    display: none;
+  }
+  .workspace.table-only .schedule-scroll {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+  }
+  .table-only .op-select {
+    flex: none;
+  }
+  @media (orientation: landscape) {
+    .workspace-header {
+      min-height: 40px;
+      padding-block: 2px;
+    }
+    .calendar-board .schedule-scroll {
+      max-height: calc(100dvh - 90px - var(--safe-bottom));
+      min-height: 160px;
+    }
+    .schedule-table .day-cell,
+    .schedule-table .op-check {
+      height: 34px;
+    }
+    .schedule-table .op-check button {
+      min-height: 32px;
+    }
+    .schedule-table {
+      --name-width: 128px;
+    }
+    .calendar-board .schedule-panel:not(.table-only *) {
+      display: flex;
+      flex-wrap: wrap;
+    }
+    .calendar-board .schedule-panel > :not(.board-actions, .board-month) {
+      min-width: 0;
+      width: 100%;
+    }
+    .calendar-board .board-month {
+      padding-right: 0;
+    }
+    .calendar-board .board-actions {
+      flex: 1 1 auto;
+      justify-content: flex-end;
+    }
+  }
+  .board-actions .button:not(.legend-toggle) svg {
+    display: none;
+  }
+  .board-actions .button {
+    padding-inline: 7px;
+  }
+  @media (orientation: portrait) {
+    .board-actions .button {
+      flex-grow: 1;
+    }
+    .schedule-table thead tr:first-child th:not([rowspan]) {
+      width: clamp(34px, (100vw - var(--name-width)) / 7, 44px);
+    }
+  }
+  .op-columns,
+  .op-months {
+    grid-template-columns: 1fr;
+  }
+  .op-options .button {
+    white-space: normal;
+  }
+
+  .dialog input:not([type="checkbox"], [type="radio"]),
+  .dialog textarea,
+  .dialog select {
+    font-size: 16px;
+    min-width: 0;
+  }
+  .dialog-body {
+    padding: 16px;
+  }
+  .dialog-header {
+    padding: 15px 16px;
+  }
+  .auth-screen {
+    grid-template-columns: 1fr;
+  }
+  .auth-story {
+    padding: 25px 25px 30px;
+  }
+  .auth-copy {
+    padding: 35px 0 0;
+    max-width: 100%;
+  }
+  .auth-copy h1 {
+    margin: 13px 0;
+  }
+  .auth-copy p {
+    max-width: 100%;
+    font-size: 0.9rem;
+  }
+  .auth-flow {
+    margin-top: 20px;
+    gap: 8px;
+    font-size: 0.8rem;
+  }
+  .auth-copy .eyebrow,
+  .auth-footer {
+    display: none;
+  }
+  .auth-story .brand strong {
+    font-size: 1.6rem;
+  }
+  .sidebar .brand {
+    gap: 8px;
+    padding-left: 10px;
+    padding-right: 42px;
+  }
+  .auth-form-area {
+    padding: 35px 25px;
+  }
+  .auth-form {
+    width: 100%;
+    max-width: 390px;
+  }
+  .auth-form h2 {
+    font-size: 1.6rem;
+  }
+  .auth-note {
+    margin-top: 20px;
+  }
+}
+@media (max-width: 420px) {
+  .months-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .form-grid,
+  .permission-grid,
+  .settings-columns .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .month-picker {
+    gap: 3px;
+  }
+  .month-picker select {
+    font-size: 0.86rem;
+  }
+  .job-banner strong {
+    max-width: 110px;
+    white-space: normal;
+    line-height: 1.4;
+  }
+  .banner-actions .button {
+    font-size: 0.7rem;
+  }
+  .selected-cell-info {
+    font-size: 0.86rem;
+  }
+  .panel-toolbar .version-label {
+    display: none;
+  }
+  .table-toolbar {
+    gap: 8px;
+  }
+  .toast {
+    font-size: 0.86rem;
+    padding: 11px 13px;
+  }
+}

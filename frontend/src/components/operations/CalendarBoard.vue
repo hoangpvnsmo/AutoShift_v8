@@ -7,6 +7,7 @@ import {
   Download,
   Send,
   CalendarDays,
+  ChevronDown,
 } from "lucide-vue-next";
 import { api, uploadFile } from "../../api";
 import {
@@ -40,6 +41,7 @@ import HistoryDialog from "./HistoryDialog.vue";
 import WindowsDialog from "./WindowsDialog.vue";
 import RegistrationDialog from "./RegistrationDialog.vue";
 const props = defineProps<{ channel: Channel }>();
+const showLegend = ref(false);
 const proposed = props.channel === "proposed";
 const board = ref<Board>(),
   index = ref<Index>();
@@ -61,6 +63,8 @@ const selected = ref<PickedCell[]>([]),
   assignment = ref("OFF");
 const focus = ref<PickedCell>(),
   file = ref<HTMLInputElement>();
+const assignmentNote = ref("");
+const needsNote = computed(() => ["CT", "DT"].includes(assignment.value));
 const active = computed(() => !!board.value?.version_id);
 const canSwap = computed(
   () =>
@@ -95,6 +99,10 @@ const baselineLabel = computed(() =>
 );
 const hints = computed(() => {
   const out = { ...registrations.value.hints };
+  for (const [k, note] of Object.entries(board.value?.notes || {})) {
+    const [day, id] = k.split(":");
+    out[k] = codeText(board.value?.schedule[day]?.[Number(id)]) + " · " + note;
+  }
   for (const [k, x] of Object.entries(board.value?.changed || {})) {
     const [d, id] = k.split(":");
     out[k] = [
@@ -105,7 +113,7 @@ const hints = computed(() => {
       "Hiện tại · " +
         (codeText(board.value?.schedule[d]?.[Number(id)]) || "OFF"),
       x.actor + " · " + dateText(x.stamp),
-      out[k] ? "Đăng ký · " + out[k] : "",
+      out[k],
     ]
       .filter(Boolean)
       .join("\n");
@@ -217,6 +225,7 @@ function choose(person: Person, day: string, code?: string) {
   focus.value = cell;
   if (mode.value === "edit") {
     assignment.value = code || "OFF";
+    assignmentNote.value = board.value?.notes?.[key(cell)] || "";
     dialog.value = "assignment";
     return;
   }
@@ -335,18 +344,19 @@ function confirmReview(accept: boolean) {
 <template>
   <section class="page calendar-board">
     <div class="panel schedule-panel">
-      <div class="panel-toolbar">
+      <div class="panel-toolbar board-month">
         <h2>{{ proposed ? "Lịch dự kiến" : "Lịch chính thức" }}</h2>
         <MonthPicker all-years />
         <button
           v-if="!proposed"
-          class="button"
+          class="button today-link"
+          aria-label="Tháng hiện tại"
           :disabled="
             !state.years.some((y) => y.year === Number(state.today.slice(0, 4)))
           "
           @click="selectMonth(state.today.slice(0, 7))"
         >
-          <CalendarDays :size="15" />Tháng hiện tại
+          <CalendarDays :size="15" /><span>Tháng hiện tại</span>
         </button>
         <span :class="['badge', active ? 'approved' : 'draft']">{{
           status
@@ -368,7 +378,7 @@ function confirmReview(accept: boolean) {
         }}
       </div>
       <template v-else>
-        <div class="panel-toolbar">
+        <div class="panel-toolbar board-actions">
           <template v-if="proposed">
             <span v-if="!board.published" class="muted"
               >{{
@@ -405,6 +415,14 @@ function confirmReview(accept: boolean) {
           <a class="button" :href="'/api' + path + '/export'"
             ><Download :size="15" />Xuất Excel</a
           >
+          <button
+            class="button legend-toggle"
+            :aria-expanded="showLegend"
+            aria-controls="board-legend"
+            @click="showLegend = !showLegend"
+          >
+            Chú thích <ChevronDown :size="14" />
+          </button>
           <template v-if="proposed && admin && board.temporary">
             <template v-if="!board.published">
               <input
@@ -490,7 +508,11 @@ function confirmReview(accept: boolean) {
             </button>
           </div>
         </div>
-        <div class="table-toolbar">
+        <div
+          id="board-legend"
+          class="table-toolbar"
+          :class="{ folded: !showLegend }"
+        >
           <ShiftLegend /><span
             v-if="!proposed || board.temporary"
             class="op-legend"
@@ -562,17 +584,46 @@ function confirmReview(accept: boolean) {
         @close="clear"
       >
         <label
-          >Mã ca<select v-model="assignment">
+          >Mã ca<select
+            v-model="assignment"
+            @change="
+              assignmentNote =
+                assignment === board.schedule[focus.day][focus.employee_id]
+                  ? board.notes?.[key(focus)] || ''
+                  : ''
+            "
+          >
             <option v-for="(label, c) in codeLabels" :value="c">
               {{ codeText(c) || "OFF" }} · {{ label }}
             </option>
           </select></label
         >
+        <label v-if="needsNote">
+          {{ assignment === "CT" ? "Nội dung công tác" : "Nội dung đào tạo" }} *
+          <input
+            v-model="assignmentNote"
+            required
+            maxlength="300"
+            placeholder="Nhập nội dung"
+          />
+        </label>
         <div class="dialog-footer">
           <button
             class="button primary"
+            :disabled="needsNote && !assignmentNote.trim()"
             @click="
-              edit({ cells: [{ ...focus, code: assignment }] }, 'Sửa lịch')
+              edit(
+                {
+                  cells: [
+                    {
+                      ...focus,
+                      code: assignment,
+                      note: needsNote ? assignmentNote.trim() : '',
+                    },
+                  ],
+                },
+                'Sửa lịch',
+              )
             "
           >
             Kiểm tra thay đổi
