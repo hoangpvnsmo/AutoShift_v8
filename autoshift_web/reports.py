@@ -71,7 +71,7 @@ def build_report(service, year, month=None, employee=None, group=None, code=None
     store = service.store
     period = f"{year}-{month:02d}" if month else str(year)
     with store.connection() as conn:
-        ctx = service.context(conn, year)
+        ctx = service.display_context(conn, year)
         _, _, plan = store.compose(conn, year)
         annual = service.annual_totals(ctx, plan) if plan else []
         published = store.all(

@@ -149,7 +149,7 @@ export const statuses: Record<string, string> = {
 export const roleLabels: Record<Person["role"], string> = {
   SHIFT: "Đi ca toàn phần",
   ADMIN: "Đi ca bán phần",
-  INACTIVE: "Ngừng tham gia",
+  INACTIVE: "Không tham gia đi ca",
 };
 export const codeLabels: Record<string, string> = {
   "1": "Đêm",

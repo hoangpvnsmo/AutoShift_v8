@@ -28,6 +28,22 @@ Vuốt ngang để xem các ngày và năm cột tổng cuối tháng. Khi cuộ
 
 Trên **Lịch chính thức**, **Lịch dự kiến** và **Kế hoạch tháng**, nút mở rộng ở góc trên bên phải dành phần lớn màn hình cho bảng. Khi đổi ca, bấm **Đổi ca** trước rồi mở rộng nếu cần. Có thể xoay điện thoại giữa lúc chọn hai ô. Bấm **Thu nhỏ** để hiện lại các công cụ.
 
+## Hồ sơ điều độ viên
+
+Tại **Nhân sự → Sửa**, quản lý có thể đổi tên và email, để trống email hoặc tìm theo email. ID đã có được khóa. Hồ sơ áp dụng cho mọi tháng cùng năm và ID, kể cả các tháng đã công bố. Đổi tên không chuyển tài khoản đăng nhập. Nếu thay người, cần kiểm tra riêng quyền tài khoản. Lịch, công, CT, ĐT và giờ làm thêm của ID vẫn giữ nguyên. Tệp đã tải xuống không tự cập nhật.
+
+Tại **Nhân sự → Thêm nhân sự**, nhập chức danh tùy ý. Giữ **Không tham gia đi ca** cho người chỉ cần lưu trong danh sách phòng. Họ không vào lịch hoặc thống kê công. Chức danh không cấp quyền. Để đưa một người vào danh sách nhận mọi thông báo đổi ca chính thức, nhập email và tích ô nhận thông báo. Người có ca bị thay đổi sẽ được đưa vào danh sách nếu có email, kể cả khi không tích ô này.
+
+Chỉ sửa hồ sơ thì lưu ngay, kể cả khi đang xem tháng đã qua. Nếu đổi cả quyền xếp lịch hợp lệ, hồ sơ cập nhật ngay và quyền mới chờ Replan khi năm đã có lịch. Hủy thay đổi quyền không hủy hồ sơ đã lưu của ID hiện có. Email chỉ hiển thị cho quản lý.
+
+### Thông báo email
+
+1. Trong **Nhân sự**, kiểm tra email theo năm và tích nhận mọi thay đổi cho người cần theo dõi. Người có ô thay đổi tự động được chọn nếu có email.
+2. Trên máy chủ Windows, mở web qua localhost hoặc HTTPS bằng tài khoản quản lý. Tại **Cấu hình → Thông báo email**, nhập Gmail gửi, tên hiển thị và mật khẩu ứng dụng 16 ký tự. Địa chỉ web tùy chọn là địa chỉ gốc mà người nhận truy cập được. Lưu khi còn tắt và gửi thử về chính Gmail gửi.
+3. Sau khi kiểm tra thư thử, bật gửi tự động và lưu. Để trống mật khẩu để giữ nguyên khi dùng cùng Gmail. Khi đổi máy hoặc tài khoản Windows chạy web, nhập lại mật khẩu. Máy chủ có thể dùng biến môi trường AUTOSHIFT_GMAIL_PASSWORD thay cho mật khẩu trên giao diện.
+4. **Lịch sử → Email đổi ca → Làm mới** hiển thị 200 mục, ưu tiên lỗi. Mở số địa chỉ để xem ai chưa được gửi. Trạng thái đã gửi nghĩa là Gmail đã nhận thư để chuyển tiếp. Khi gặp lỗi, hệ thống thử lại sau 30 giây, 2 phút rồi 10 phút. Nếu bị gián đoạn khi đang gửi, kiểm tra thư đã gửi theo mã sự kiện trước khi bấm Gửi lại.
+5. Khi tắt, các thư đang chờ tạm dừng và tiếp tục khi bật lại. Thư đang chuyển có thể vẫn hoàn tất. Thay đổi phát sinh trong thời gian tắt sẽ không gửi bù. Không gửi lịch dự kiến, công bố, yêu cầu đang chờ xác nhận hoặc thao tác xem trước.
+
 ## Quy trình tháng
 
 | Màn hình | Người dùng | Công việc |
@@ -87,7 +103,7 @@ Mặc định đổi trực tiếp. Nếu bật yêu cầu xác nhận, mỗi ng
 
 ## Nâng cấp từ phiên bản web trước
 
-Sao lưu SQLite trước khi chạy. Khi mở lần đầu, hệ thống nâng cấu trúc web lên phiên bản 4. Bản nâng cấp giữ các phiên bản tháng cũ. Từ đây, đổi ca, sửa ô và hoàn tác chỉ ghi các ô khác mốc cùng nhật ký. Công bố chính thức lưu một mốc nếu lịch chưa từng tồn tại. Không chạy mã cũ với CSDL đã nâng cấp. Lịch thực hiện đã lưu được chuyển sang chính thức. File lãnh đạo cũ chưa phát hành nằm ở lịch dự kiến để quản lý rà soát. Giữ bản Repair cũ làm nguồn kế hoạch. Các tích hợp gọi API tháng cũ cần chuyển sang nhóm /api/operations cho lịch vận hành.
+Sao lưu SQLite trước khi chạy. Khi mở lần đầu, hệ thống nâng cấu trúc web lên phiên bản 7 với bảng mail_outbox. Cấu hình gửi email mặc định tắt. Hệ thống giữ tên và email đã có ở phiên bản 5, bổ sung chức danh trống và mặc định tắt nhận mọi thông báo. Khi nâng từ bản cũ hơn, tên được sao chép theo năm và ID, email để trống. Bản nâng cấp giữ các phiên bản tháng cũ. Từ đây, đổi ca, sửa ô và hoàn tác chỉ ghi các ô khác mốc cùng nhật ký. Công bố chính thức lưu một mốc nếu lịch chưa từng tồn tại. Không chạy mã cũ với CSDL đã nâng cấp. Lịch thực hiện đã lưu được chuyển sang chính thức. File lãnh đạo cũ chưa phát hành nằm ở lịch dự kiến để quản lý rà soát. Giữ bản Repair cũ làm nguồn kế hoạch. Các tích hợp gọi API tháng cũ cần chuyển sang nhóm /api/operations cho lịch vận hành.
 
 ## Thống kê
 

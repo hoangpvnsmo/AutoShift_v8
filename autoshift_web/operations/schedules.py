@@ -123,7 +123,7 @@ def board(service, conn, month, channel, admin):
     )
     if not vid:
         return {**meta, "schedule": {}}
-    ctx = service.context(conn, year)
+    ctx = service.display_context(conn, year)
     if proposed and not info["proposal"]:
         baseline = schedule = store.version(conn, vid)[1]
     else:

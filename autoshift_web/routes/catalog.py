@@ -32,7 +32,9 @@ def register(app, store, service, catalog, user, admin):
 
     @app.get("/api/years/{year}/personnel")
     def personnel(year: int, month: str | None = None, current=Depends(user)):
-        result = catalog.personnel(year, month or f"{year}-01")
+        result = catalog.personnel(
+            year, month or f"{year}-01", contacts=current["role"] == "admin"
+        )
         if current["role"] != "admin":
             result["accounts"] = []
         return result
@@ -54,8 +56,7 @@ def register(app, store, service, catalog, user, admin):
                 data[key] = False
         if data["role"] != "ADMIN":
             data["admin_support"] = False
-        catalog.change_person(year, effective, data, current["username"])
-        return {"ok": True}
+        return catalog.change_person(year, effective, data, current["username"])
 
     @app.delete("/api/personnel-changes/{change_id}")
     def delete_change(change_id: int, current=Depends(admin)):

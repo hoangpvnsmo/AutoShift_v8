@@ -101,13 +101,25 @@ class Store:
                     conn.execute(
                         f"ALTER TABLE registrations ADD COLUMN {name} TEXT NOT NULL DEFAULT ''"
                     )
+            fields = {
+                r[1] for r in conn.execute("PRAGMA table_info(employee_profiles)")
+            }
+            for column, definition in (
+                ("job_title", "TEXT NOT NULL DEFAULT ''"),
+                ("notify_all_swaps", "INTEGER NOT NULL DEFAULT 0"),
+                ("standalone", "INTEGER NOT NULL DEFAULT 0"),
+            ):
+                if column not in fields:
+                    conn.execute(
+                        f"ALTER TABLE employee_profiles ADD COLUMN {column} {definition}"
+                    )
             old = conn.execute(
                 "SELECT value FROM web_meta WHERE key='schema_version'"
             ).fetchone()
-            if old and old[0] not in ("1", "2", "3", "4"):
+            if old and old[0] not in ("1", "2", "3", "4", "5", "6", "7"):
                 raise ValueError("Unsupported web database version")
             conn.execute(
-                "INSERT INTO web_meta VALUES('schema_version','4') "
+                "INSERT INTO web_meta VALUES('schema_version','7') "
                 "ON CONFLICT(key) DO UPDATE SET value=excluded.value"
             )
             conn.execute(
@@ -146,10 +158,15 @@ class Store:
                     m.proposal)
                 WHERE m.proposal IS NOT NULL AND m.proposal_baseline IS NULL""")
 
-            if not old or old[0] != "4":
+            if not old or old[0] in ("1", "2", "3"):
                 from .operations.deltas import migrate
 
                 migrate(self, conn)
+            if not old or old[0] not in ("5", "6", "7"):
+                from .profiles import seed
+
+                for year, raw in conn.execute("SELECT year,context_json FROM years"):
+                    seed(conn, year, decode(raw).get("employees", {}))
 
     @staticmethod
     def one(conn, sql, args=()):

@@ -73,7 +73,7 @@ const navigation = [
     label: "Kế hoạch năm",
     icon: CalendarRange,
   },
-  { id: "personnel" as Page, label: "Điều độ viên", icon: Users },
+  { id: "personnel" as Page, label: "Nhân sự", icon: Users },
   {
     id: "settings" as Page,
     label: "Cấu hình",

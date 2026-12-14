@@ -867,7 +867,7 @@ input[type="checkbox"] {
   color: #946e32;
   font-weight: 600;
 }
-.personnel-table td:nth-child(n + 4):nth-child(-n + 9) {
+.personnel-table td:nth-child(n + 5):nth-child(-n + 10) {
   text-align: center;
 }
 .permission-yes {

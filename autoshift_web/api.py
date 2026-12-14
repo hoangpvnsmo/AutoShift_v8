@@ -17,6 +17,7 @@ from .auth import (
 )
 from .catalog import Catalog
 from .jobs import Jobs
+from .notifications.outbox import Worker
 from .service import Conflict, Service
 from .store import ROOT, Store, now
 
@@ -29,6 +30,7 @@ def create_app(database=None, *, bootstrap=True, run_workers=True):
     service, jobs = Service(store), Jobs(store)
     catalog = Catalog(service)
     attempts = {}
+    mail = Worker(store)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -41,8 +43,14 @@ def create_app(database=None, *, bootstrap=True, run_workers=True):
                 "log=log || '\nAPI đã khởi động lại; tác vụ cũ không tự chạy lại.' WHERE status IN ('queued','running')",
                 (now(),),
             )
-        yield
-        jobs.shutdown()
+        if run_workers:
+            mail.start()
+        try:
+            yield
+        finally:
+            if run_workers:
+                mail.stop()
+            jobs.shutdown()
 
     app = FastAPI(title="AutoShift Web v8", version="8.6.0", lifespan=lifespan)
     app.state.store, app.state.service, app.state.jobs = store, service, jobs
@@ -78,6 +86,12 @@ def create_app(database=None, *, bootstrap=True, run_workers=True):
                     content={"detail": "Yêu cầu phải đến từ cùng ứng dụng."},
                 )
         response = await call_next(request)
+        if (
+            request.method in ("POST", "PUT")
+            and response.status_code < 300
+            and request.url.path.startswith(("/api/operations/", "/api/mail"))
+        ):
+            mail.wake.set()
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "same-origin"
         if request.url.path.startswith("/api/"):
@@ -120,7 +134,9 @@ def create_app(database=None, *, bootstrap=True, run_workers=True):
     from .routes import jobs as job_routes
 
     accounts.register(app, store, user, admin, attempts)
-    from .routes import operations
+    from .routes import operations, notifications
+
+    notifications.register(app, store, admin)
 
     months.register(app, store, service, admin)
     operations.register(app, service, user, admin)

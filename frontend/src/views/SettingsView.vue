@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { ArrowDown, ArrowUp, CirclePlus, Save, Trash2 } from "lucide-vue-next";
+import MailSettings from "../components/MailSettings.vue";
 import OperationalPolicy from "../components/operations/OperationalPolicy.vue";
 import PriorityInputs from "../components/PriorityInputs.vue";
 import { api } from "../api";
@@ -362,5 +363,6 @@ async function saveCalendar() {
         </div>
       </div>
     </div>
+    <MailSettings />
   </section>
 </template>

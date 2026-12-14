@@ -10,6 +10,7 @@ from autoshift.rules import validate
 from autoshift.snapshots import load_snapshot, restore_context
 from autoshift.workflows.repair_inputs import code_start, parse_as_of
 
+from . import profiles
 from .schedule_checks.requirements import day_inputs
 from .store import Store, decode, encode, now
 
@@ -76,6 +77,7 @@ class Service:
                 "INSERT INTO years(year,context_json,demo) VALUES(?,?,?)",
                 (year, encode(ctx.to_dict()), int(demo)),
             )
+            profiles.seed(conn, year, ctx.employees)
             if schedule:
                 rid = self.store.save_year(
                     conn, year, schedule, "system", "annual", "Lịch nền năm đã có"
@@ -117,6 +119,7 @@ class Service:
                 "INSERT INTO years(year,context_json) VALUES(?,?)",
                 (year, encode(ctx.to_dict())),
             )
+            profiles.seed(conn, year, ctx.employees)
             self.store.event(conn, actor, "Tạo năm", detail=str(year))
 
     def context(self, conn, year):
@@ -137,6 +140,9 @@ class Service:
                     raise Conflict(
                         f"Không áp dụng thay đổi vào ca đã bắt đầu: {day}, điều độ viên {i}."
                     )
+
+    def display_context(self, conn, year):
+        return profiles.apply_names(conn, year, self.context(conn, year))
 
     def repair_context(self, conn, year, schedule):
         ctx = self.context(conn, year)
@@ -286,6 +292,7 @@ class Service:
                         full.update(self.store.version(conn, candidate_vid)[1])
                     vid, kind, status = candidate_map.get(month), "year", "draft"
                     source_id = source_mapping.get(month)
+            profiles.apply_names(conn, year, ctx)
             chosen = self.store.version(conn, vid)[1] if vid else {}
             old = self.store.version(conn, source_id)[1] if source_id else chosen
             days = [d for d in ctx.days if d[:7] == month]
@@ -345,16 +352,14 @@ class Service:
                         else stats
                     )
                 except ValueError:
-                    statistics_warning = (
-                        "Không thể tính tổng trước Repair với cơ cấu điều độ viên hiện tại."
-                    )
+                    statistics_warning = "Không thể tính tổng trước Repair với cơ cấu điều độ viên hiện tại."
             return {
                 "year": year,
                 "month": month,
                 "version_id": vid,
                 "kind": kind,
                 "status": status,
-                "days": [day_inputs(ctx,d) for d in days],
+                "days": [day_inputs(ctx, d) for d in days],
                 "employees": staff,
                 "schedule": chosen,
                 "before": old,
@@ -428,7 +433,7 @@ class Service:
             )
             if not schedule:
                 return []
-            ctx = self.context(conn, year)
+            ctx = self.display_context(conn, year)
             return self.annual_totals(ctx, schedule)
 
     def annual_totals(self, ctx, schedule):
@@ -512,6 +517,7 @@ class Service:
                 (job_id,),
             )
             if job["workflow"] == "replan":
+                profiles.seed(conn, job["year"], raw["employees"])
                 conn.execute(
                     "UPDATE personnel_changes SET state='applied' WHERE year=? AND state='pending'",
                     (job["year"],),
@@ -566,6 +572,15 @@ class Service:
                 (year,),
             )
             raw = decode(self.store.year(conn, year)["context_json"])
+            # Drop profiles for cancelled new hires, retaining the actual roster.
+            conn.executemany(
+                "DELETE FROM employee_profiles WHERE year=? AND employee_id=? AND standalone=0",
+                [
+                    (year, pid)
+                    for pid in profiles.load_profiles(conn, year)
+                    if str(pid) not in raw["employees"]
+                ],
+            )
             raw["requests"] = []
             raw["overtime_entries"] = []
             conn.execute(

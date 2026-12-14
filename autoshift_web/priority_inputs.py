@@ -149,7 +149,7 @@ def register_inputs(app, service, admin):
     @app.get("/api/years/{year}/priority-inputs")
     def load(year: int, current=Depends(admin)):
         with store.connection() as conn:
-            ctx = service.context(conn, year)
+            ctx = service.display_context(conn, year)
             return {
                 "data": read_inputs(conn, year),
                 "people": [

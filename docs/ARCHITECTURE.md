@@ -31,7 +31,8 @@
 ## Tách kế hoạch và lịch vận hành
 
 - `Store.compose()` ghép kế hoạch năm với `month_states.published_id` của từng tháng. Chỉ công bố tạm hoặc thu hồi tạm trong `operations/planning.py` thay đổi nguồn Repair. Worker so sánh đăng ký hiện tại với lần áp dụng trước để chuyển cả yêu cầu hủy.
-- Với SQLite web phiên bản 4, `proposal` và `proposal_baseline` tham chiếu cùng bản Repair công bố tạm hoặc Excel lãnh đạo. `current` và `baseline` tham chiếu cùng bản công bố chính thức. Khi chưa có bản tạm, trang dự kiến dùng lịch nền để nhận đăng ký.
+- Phiên bản 6 thêm `job_title`, `notify_all_swaps` và `standalone` vào `employee_profiles` theo năm và ID. Hồ sơ độc lập được giữ khi hủy đề xuất đưa người vào lịch. `profiles.swap_recipients` lọc email trùng của những người bị ảnh hưởng và người nhận mọi thông báo. `Service.context` phục vụ tính toán, `display_context` dùng tên hồ sơ để hiển thị. Khi xem một phương án, áp dụng tên sau khi nạp thay đổi của phương án. Email chỉ lấy ở API quản lý nhân sự. Đổi hồ sơ không tăng `years.generation`.
+- Từ SQLite web phiên bản 4, `proposal` và `proposal_baseline` tham chiếu cùng bản Repair công bố tạm hoặc Excel lãnh đạo. `current` và `baseline` tham chiếu cùng bản công bố chính thức. Khi chưa có bản tạm, trang dự kiến dùng lịch nền để nhận đăng ký.
 - `operations/deltas.py` ghép mốc với `proposal_changes_json` hoặc `official_changes_json` theo ngày và ID nhân sự. Chỉ lưu mã khác mốc. Dùng hàm `load` cả khi đọc biên tháng. Không dùng riêng `version_id` làm khóa bộ nhớ đệm của lịch vận hành, vì ID chỉ mốc gốc. Dùng tháng, loại lịch và `revision`.
 - Khi sửa, đổi hoặc hoàn tác, `operations/swaps.py` ghi phần chênh và nhật ký trong một giao dịch. `operation_events.changes` lưu mã trước và sau của từng ô. Các sự kiện này để trống `before_id` và `after_id`. Lọc lịch sử theo tháng và loại lịch, sắp xếp theo ID. Mỗi sự kiện công bố tạm đánh dấu đầu một đợt, thu hồi kết thúc đợt. Không dùng riêng `epoch` để phân biệt các đợt tạm.
 - Khi công bố chính thức, lưu bản dự kiến đã ghép làm mốc, dùng lại phiên bản trùng nội dung. Thu hồi có thể giữ các thay đổi hoặc lấy lại mốc chính thức, sau đó tính lại chênh lệch dự kiến. Các bản lịch cũ và nhật ký trước nâng cấp được giữ nguyên.
@@ -53,3 +54,9 @@
 ## Đọc báo cáo
 
 Cột trước là điểm lịch ứng viên khi bắt đầu tối ưu chính. Số ô đổi so trực tiếp với lịch tham chiếu. OPTIMAL chỉ chứng minh tối ưu cho bước trong mô hình và phạm vi đó. FEASIBLE là đã có nghiệm. TIMEOUT_WITH_INCUMBENT giữ nghiệm đã kiểm tra khi hết thời gian. NOT_RUN cho biết bước chưa chạy. Với ANNUAL cần đọc từng khối tháng, kể cả khối lễ liên tháng. Không suy ra tối ưu toàn năm từ tối ưu từng khối.
+
+## Thông báo đổi ca (schema 7)
+
+- Chạy một tiến trình web. `operations/swaps._commit` ghi `operation_events` và `mail_outbox` trong cùng giao dịch SQLite. Mỗi sự kiện chính thức có tối đa một mục thư. Chỉ chốt tên người bị ảnh hưởng và email tại thời điểm lưu. Mã ca lấy từ log, không sao chép lịch tháng hoặc nội dung CT/ĐT vào thư.
+- `notifications/outbox.py` chạy nền theo vòng đời API. Mở kết nối SMTP sau khi đóng giao dịch SQLite. Chỉ thử lại các địa chỉ chưa được chấp nhận. SMTP có thể trả kết quả không rõ khi mất mạng sau DATA nên không bảo đảm chống trùng tuyệt đối.
+- `notifications/templates.py` dựng thư văn bản. `notifications/mailer.py` dùng Gmail SMTP qua TLS cổng 465, ẩn danh sách địa chỉ nhận, mã hóa mật khẩu bằng Windows DPAPI. `web_meta.gmail` lưu cấu hình. Biến môi trường máy chủ được ưu tiên. API quản lý ở `routes/notifications.py`. Kiểm thử ngoại tuyến trong `tests/test_mail.py`.

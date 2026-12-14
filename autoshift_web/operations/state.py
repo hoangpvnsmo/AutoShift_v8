@@ -60,7 +60,7 @@ def record(
     filename=None,
     content=None,
 ):
-    conn.execute(
+    event_id = conn.execute(
         """INSERT INTO operation_events(month,channel,epoch,action,actor,stamp,before_id,after_id,changes,filename,file_data)
         VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
         (
@@ -76,7 +76,7 @@ def record(
             filename,
             content,
         ),
-    )
+    ).lastrowid
     store.event(
         conn,
         actor,
@@ -84,6 +84,7 @@ def record(
         info["month"],
         f"{channel} · {len(changes)} ô · {old or '-'} → {new or '-'}",
     )
+    return event_id
 
 
 def differences(before, after):

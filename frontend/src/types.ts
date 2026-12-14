@@ -25,6 +25,10 @@ export interface User {
   employee_id: number | null;
 }
 export interface Person {
+  email?: string;
+  job_title?: string;
+  notify_all_swaps?: boolean;
+  standalone?: boolean;
   id: number;
   employee_id?: number;
   name: string;

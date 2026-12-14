@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 
+from ..notifications.outbox import enqueue
 from ..schedule_checks.checker import check, enforce
 from ..schedule_checks.policy import policy
 from ..service import Conflict
@@ -22,7 +23,9 @@ def _source(store, conn, info, channel):
 
 def _commit(store, conn, info, channel, actor, base, roster, changes, label):
     field = deltas.FIELDS[channel][1]
-    record(store, conn, info, channel, label, actor, None, None, changes)
+    event_id = record(store, conn, info, channel, label, actor, None, None, changes)
+    if channel == "official":
+        enqueue(conn, event_id, int(info["month"][:4]), changes)
     notes = deltas.overrides(info, channel)
     for change in changes:
         key = f"{change['day']}:{change['employee_id']}"

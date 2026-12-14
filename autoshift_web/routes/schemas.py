@@ -28,8 +28,11 @@ class NewYear(Input):
 
 
 class Personnel(Input):
+    job_title: str | None = Field(default=None, max_length=120)
+    notify_all_swaps: StrictBool | None = None
+    email: str | None = Field(default=None, max_length=254)
     effective_from: str
-    employee_id: StrictInt
+    employee_id: StrictInt = Field(ge=1)
     name: str = Field(min_length=1, max_length=120)
     role: str
     leader: StrictBool

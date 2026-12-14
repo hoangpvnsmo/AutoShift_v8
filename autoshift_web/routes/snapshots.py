@@ -6,6 +6,7 @@ from fastapi.concurrency import run_in_threadpool
 from autoshift.rules import validate
 from autoshift.snapshots import snapshot_from_data
 
+from .. import profiles
 from ..service import Conflict
 from ..store import decode, encode
 
@@ -16,7 +17,7 @@ def register_snapshots(app, service, admin):
     @app.get("/api/years/{year}/snapshot")
     def export(year: int, current=Depends(admin)):
         with store.connection() as conn:
-            ctx = service.context(conn, year)
+            ctx = service.display_context(conn, year)
             _, _, roster = store.compose(conn, year)
         if not roster:
             raise ValueError("Năm chưa có lịch nền.")
@@ -76,6 +77,9 @@ def register_snapshots(app, service, admin):
                     "INSERT INTO years(year,context_json,demo) VALUES(?,?,?)",
                     (year, encode(ctx.to_dict()), int(synthetic)),
                 )
+            if old:
+                conn.execute("DELETE FROM employee_profiles WHERE year=?", (year,))
+            profiles.seed(conn, year, ctx.employees)
             rid = store.save_year(
                 conn, year, roster, actor, "annual", "Nhập lịch năm đã kiểm định"
             )

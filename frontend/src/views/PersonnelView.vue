@@ -20,8 +20,12 @@ const search = ref("");
 const filter = ref("all");
 const dialog = ref<"person" | "account" | null>(null);
 const busy = ref(false);
+const editing = ref<Person>();
 const form = reactive({
   employee_id: 1,
+  email: "",
+  job_title: "",
+  notify_all_swaps: false,
   name: "",
   role: "SHIFT",
   leader: false,
@@ -57,13 +61,14 @@ const people = computed(
       .filter(
         (p) =>
           (filter.value === "all" || p.role === filter.value) &&
-          `${p.id} ${p.name}`
+          `${p.id} ${p.name} ${p.job_title || ""} ${p.email || ""}`
             .toLocaleLowerCase("vi")
             .includes(search.value.toLocaleLowerCase("vi")),
       )
       .sort((a, b) => a.id - b.id) || [],
 );
 function edit(person?: Person) {
+  editing.value = person;
   const nextId =
     Math.max(
       0,
@@ -73,11 +78,14 @@ function edit(person?: Person) {
   Object.assign(form, {
     employee_id: person?.id || nextId,
     name: person?.name || "",
-    role: person?.role || "SHIFT",
+    email: person?.email || "",
+    job_title: person?.job_title || "",
+    notify_all_swaps: !!person?.notify_all_swaps,
+    role: person?.role || "INACTIVE",
     leader: !!person?.leader,
-    can_night: person ? !!person.can_night : true,
-    can_morning: person ? !!person.can_morning : true,
-    can_afternoon: person ? !!person.can_afternoon : true,
+    can_night: person && !person.standalone ? !!person.can_night : true,
+    can_morning: person && !person.standalone ? !!person.can_morning : true,
+    can_afternoon: person && !person.standalone ? !!person.can_afternoon : true,
     admin_support: !!person?.admin_support,
     admin_holiday_support: !!person?.admin_holiday_support,
     effective_from: `${state.month}-01`,
@@ -87,11 +95,29 @@ function edit(person?: Person) {
 async function savePerson() {
   busy.value = true;
   try {
-    await api(`/years/${state.year}/personnel`, "POST", form);
+    if (
+      !editing.value &&
+      (data.value?.people.some((p) => p.id === form.employee_id) ||
+        data.value?.pending.some(
+          (p) => p.person.employee_id === form.employee_id,
+        ))
+    )
+      throw new Error("ID đã tồn tại hoặc đang chờ Replan. Hãy chọn ID khác.");
+    const saved = await api<{
+      profile: boolean;
+      schedule: "pending" | "applied" | "unchanged";
+    }>(`/years/${state.year}/personnel`, "POST", form);
     dialog.value = null;
     state.refresh++;
     notify(
-      "Đã lưu thay đổi điều độ viên. Dùng “Lập lại kế hoạch năm” để áp dụng vào lịch đã có.",
+      saved.schedule === "pending"
+        ? (saved.profile && editing.value ? "Đã lưu hồ sơ. " : "") +
+            "Thay đổi xếp lịch đang chờ Replan."
+        : saved.schedule === "applied"
+          ? "Đã cập nhật danh sách điều độ viên."
+          : saved.profile
+            ? "Đã cập nhật hồ sơ. Không cần Replan."
+            : "Không có thay đổi.",
     );
   } catch (e) {
     fail(e);
@@ -131,22 +157,22 @@ async function createAccount() {
         <div class="search-field">
           <Search :size="16" /><input
             v-model="search"
-            placeholder="Tìm ID, họ tên…"
-            aria-label="Tìm điều độ viên"
+            placeholder="Tên, ID, chức danh…"
+            aria-label="Tìm nhân sự"
           />
         </div>
-        <select v-model="filter" aria-label="Lọc vai trò">
-          <option value="all">Tất cả vai trò</option>
+        <select v-model="filter" aria-label="Lọc hình thức đi ca">
+          <option value="all">Tất cả hình thức</option>
           <option v-for="(label, role) in roleLabels" :key="role" :value="role">
             {{ label }}
           </option></select
-        ><span class="muted push-right">{{ people.length }} điều độ viên</span>
+        ><span class="muted push-right">{{ people.length }} người</span>
         <div v-if="admin" class="actions">
           <button class="button" @click="dialog = 'account'">
             <ShieldCheck :size="16" />Tạo tài khoản
           </button>
           <button class="button primary" @click="edit()">
-            <UserRoundPlus :size="16" />Thêm điều độ viên
+            <UserRoundPlus :size="16" />Thêm nhân sự
           </button>
         </div>
       </div>
@@ -155,8 +181,9 @@ async function createAccount() {
           <thead>
             <tr>
               <th>ID</th>
-              <th>Điều độ viên</th>
-              <th>Vai trò</th>
+              <th>Họ và tên</th>
+              <th>Chức danh</th>
+              <th>Hình thức đi ca</th>
               <th>Phụ trách</th>
               <th>Ca đêm</th>
               <th>Ca ngày</th>
@@ -164,6 +191,10 @@ async function createAccount() {
               <th>Hỗ trợ thường</th>
               <th>Hỗ trợ lễ</th>
               <th>Hiệu lực từ</th>
+              <th v-if="admin">Email</th>
+              <th v-if="admin" title="Nhận thông báo mọi lần đổi ca chính thức">
+                Nhận tất cả
+              </th>
               <th v-if="admin"></th>
             </tr>
           </thead>
@@ -173,6 +204,7 @@ async function createAccount() {
               <td>
                 <strong>{{ person.name }}</strong>
               </td>
+              <td>{{ person.job_title || "—" }}</td>
               <td>
                 <span
                   class="badge"
@@ -180,34 +212,42 @@ async function createAccount() {
                   >{{ roleLabels[person.role] }}</span
                 >
               </td>
-              <td>
-                <Star
-                  v-if="person.leader"
-                  :size="15"
-                  class="leader-star"
-                  fill="currentColor"
-                /><span v-else class="muted">—</span>
+              <td v-if="person.role === 'INACTIVE'" colspan="6" class="muted">
+                —
               </td>
-              <td>
-                <span :class="person.can_night ? 'permission-yes' : 'muted'">{{
-                  person.can_night ? "Có" : "—"
-                }}</span>
-              </td>
-              <td>
-                <span
-                  :class="person.can_morning ? 'permission-yes' : 'muted'"
-                  >{{ person.can_morning ? "Có" : "—" }}</span
-                >
-              </td>
-              <td>
-                <span
-                  :class="person.can_afternoon ? 'permission-yes' : 'muted'"
-                  >{{ person.can_afternoon ? "Có" : "—" }}</span
-                >
-              </td>
-              <td>{{ person.admin_support ? "Có" : "—" }}</td>
-              <td>{{ person.admin_holiday_support ? "Có" : "—" }}</td>
+              <template v-else>
+                <td>
+                  <Star
+                    v-if="person.leader"
+                    :size="15"
+                    class="leader-star"
+                    fill="currentColor"
+                  /><span v-else class="muted">—</span>
+                </td>
+                <td>
+                  <span
+                    :class="person.can_night ? 'permission-yes' : 'muted'"
+                    >{{ person.can_night ? "Có" : "—" }}</span
+                  >
+                </td>
+                <td>
+                  <span
+                    :class="person.can_morning ? 'permission-yes' : 'muted'"
+                    >{{ person.can_morning ? "Có" : "—" }}</span
+                  >
+                </td>
+                <td>
+                  <span
+                    :class="person.can_afternoon ? 'permission-yes' : 'muted'"
+                    >{{ person.can_afternoon ? "Có" : "—" }}</span
+                  >
+                </td>
+                <td>{{ person.admin_support ? "Có" : "—" }}</td>
+                <td>{{ person.admin_holiday_support ? "Có" : "—" }}</td>
+              </template>
               <td>{{ person.starts_on || "—" }}</td>
+              <td v-if="admin">{{ person.email || "—" }}</td>
+              <td v-if="admin">{{ person.notify_all_swaps ? "Có" : "—" }}</td>
               <td v-if="admin">
                 <button
                   class="icon-button"
@@ -222,8 +262,8 @@ async function createAccount() {
         </table>
       </div>
       <footer class="panel-footer">
-        Chuyển vai trò hoặc ngừng đi ca được ghi theo ngày hiệu lực. Lịch cũ vẫn
-        được giữ lại.
+        Chức danh và hình thức đi ca được quản lý độc lập. Người không tham gia
+        đi ca vẫn có thể nhận thông báo.
       </footer>
     </div>
     <div v-if="data?.pending.length" class="panel">
@@ -236,8 +276,8 @@ async function createAccount() {
         <table class="data-table">
           <thead>
             <tr>
-              <th>Điều độ viên</th>
-              <th>Vai trò mới</th>
+              <th>Họ và tên</th>
+              <th>Hình thức đi ca mới</th>
               <th>Ngày hiệu lực</th>
               <th>Trạng thái</th>
               <th v-if="admin"></th>
@@ -273,7 +313,7 @@ async function createAccount() {
               <th>Tên đăng nhập</th>
               <th>Họ tên</th>
               <th>Quyền ứng dụng</th>
-              <th>ID điều độ viên</th>
+              <th>ID nhân sự</th>
             </tr>
           </thead>
           <tbody>
@@ -297,13 +337,15 @@ async function createAccount() {
     </div>
     <Modal
       v-if="dialog === 'person'"
-      :title="`${data?.people.some((p) => p.id === form.employee_id) ? 'Cập nhật' : 'Thêm'} điều độ viên`"
+      :title="`${editing ? 'Cập nhật' : 'Thêm'} nhân sự`"
       @close="dialog = null"
-      ><form @submit.prevent="savePerson">
+      ><form class="person-editor" @submit.prevent="savePerson">
+        <strong>Thông tin cá nhân</strong>
         <div class="form-grid">
           <label
-            >ID điều độ viên<input
+            >ID nhân sự<input
               v-model.number="form.employee_id"
+              :readonly="!!editing"
               type="number"
               min="1"
               required /></label
@@ -313,7 +355,34 @@ async function createAccount() {
               required
               maxlength="120" /></label
           ><label
-            >Vai trò<select v-model="form.role">
+            >Chức danh<input
+              v-model.trim="form.job_title"
+              maxlength="120"
+              placeholder="Ví dụ Trưởng phòng" /></label
+          ><label
+            >Email<input
+              v-model.trim="form.email"
+              type="email"
+              :required="form.notify_all_swaps"
+              maxlength="254"
+              :placeholder="
+                form.notify_all_swaps ? 'Bắt buộc' : 'Không bắt buộc'
+              "
+          /></label>
+        </div>
+        <label class="checkbox-line"
+          ><input type="checkbox" v-model="form.notify_all_swaps" />Nhận thông
+          báo tất cả lần đổi ca chính thức</label
+        >
+        <p class="form-hint">
+          Hồ sơ áp dụng cho năm {{ state.year }}. Chức danh không thay đổi quyền
+          đăng nhập hay quyền phụ trách ca. Gửi email khi quản lý bật thông báo
+          trong Cấu hình.
+        </p>
+        <strong>Thông tin xếp lịch</strong>
+        <div class="form-grid">
+          <label
+            >Hình thức đi ca<select v-model="form.role">
               <option
                 v-for="(label, role) in roleLabels"
                 :key="role"
@@ -323,13 +392,13 @@ async function createAccount() {
               </option>
             </select></label
           ><label
+            v-if="form.role !== 'INACTIVE' || (editing && !editing.standalone)"
             >Hiệu lực từ<input
               v-model="form.effective_from"
               type="date"
               required
             /><span class="form-hint"
-              >Đầu tháng; lõi chưa chia công chuẩn khi chuyển vai trò giữa
-              tháng.</span
+              >Từ ngày đầu tháng, chỉ áp dụng cho thông tin xếp lịch.</span
             ></label
           >
         </div>
@@ -353,9 +422,16 @@ async function createAccount() {
             trợ ngày lễ</label
           >
         </div>
-        <div class="inline-note">
-          Quyền hỗ trợ lễ độc lập với hỗ trợ ngày thường. Thay đổi có lịch nền
-          sẽ chờ Replan, không tự sửa lịch anh em đang dùng.
+        <div
+          v-if="form.role === 'INACTIVE' && (!editing || editing.standalone)"
+          class="inline-note"
+        >
+          Chỉ lưu hồ sơ nhân sự. Người này không tham gia lập lịch và không cần
+          Replan.
+        </div>
+        <div v-else class="inline-note">
+          Hồ sơ được lưu ngay. Khi đã có kế hoạch năm, thay đổi hình thức hoặc
+          quyền đi ca sẽ chờ Replan.
         </div>
         <div class="dialog-footer">
           <button type="button" class="button" @click="dialog = null">
@@ -384,7 +460,7 @@ async function createAccount() {
               <option value="admin">Quản lý</option>
             </select></label
           ><label
-            >ID điều độ viên<select
+            >ID nhân sự<select
               v-model="account.employee_id"
               :required="account.role === 'employee'"
             >
@@ -413,3 +489,12 @@ async function createAccount() {
     >
   </section>
 </template>
+
+<style scoped>
+.person-editor label {
+  margin: 8px 0;
+}
+.person-editor input[readonly] {
+  background: var(--primary-soft);
+}
+</style>

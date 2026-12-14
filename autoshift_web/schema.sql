@@ -15,6 +15,13 @@ CREATE TABLE IF NOT EXISTS years (
  base_revision_id INTEGER, current_revision_id INTEGER,
  generation INTEGER NOT NULL DEFAULT 0, demo INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS employee_profiles (
+ year INTEGER NOT NULL REFERENCES years(year) ON DELETE CASCADE,
+ employee_id INTEGER NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL DEFAULT '',
+ job_title TEXT NOT NULL DEFAULT '', notify_all_swaps INTEGER NOT NULL DEFAULT 0,
+ standalone INTEGER NOT NULL DEFAULT 0,
+ PRIMARY KEY(year, employee_id)
+);
 CREATE TABLE IF NOT EXISTS month_versions (
  id INTEGER PRIMARY KEY, month TEXT NOT NULL, digest TEXT NOT NULL,
  schedule_json TEXT NOT NULL, created_at TEXT NOT NULL, created_by TEXT NOT NULL,
@@ -127,3 +134,11 @@ CREATE TABLE IF NOT EXISTS operation_requests (
  actor TEXT NOT NULL, stamp TEXT NOT NULL, changes TEXT NOT NULL,
  waiting TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending'
 );
+
+CREATE TABLE IF NOT EXISTS mail_outbox (
+ event_id INTEGER PRIMARY KEY REFERENCES operation_events(id) ON DELETE CASCADE,
+ recipients TEXT NOT NULL, remaining TEXT NOT NULL, names TEXT NOT NULL,
+ status TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
+ next_attempt_at INTEGER NOT NULL DEFAULT 0, sent_at TEXT, last_error TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS mail_due ON mail_outbox(status,next_attempt_at);

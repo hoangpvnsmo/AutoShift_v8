@@ -6,6 +6,7 @@ from datetime import date
 from autoshift.rules import validate
 from autoshift.workflows.replan_inputs import apply_changes
 
+from . import profiles
 from .store import decode, encode, now
 
 
@@ -13,16 +14,35 @@ class Catalog:
     def __init__(self, service):
         self.service, self.store = service, service.store
 
-    def personnel(self, year, month):
+    def personnel(self, year, month, *, contacts=False):
         with self.store.connection() as conn:
             ctx = self.service.context(conn, year)
             day = month + "-01"
             if day not in ctx.staff:
                 raise ValueError("Tháng không thuộc năm.")
-            people = [
-                {**p, "id": i, "name": ctx.employees[i]}
-                for i, p in ctx.staff[day].items()
-            ]
+            directory = profiles.load_profiles(conn, year)
+            people = []
+            staff = ctx.staff[day]
+            independent = {
+                i
+                for i, r in directory.items()
+                if r["standalone"] and i not in ctx.employees
+            }
+            for i in sorted(staff.keys() | independent):
+                info = directory.get(i, {})
+                person = {
+                    **staff.get(i, {"role": "INACTIVE"}),
+                    "id": i,
+                    "name": info.get("name", ctx.employees.get(i)),
+                    "job_title": info.get("job_title", ""),
+                    "standalone": i in independent,
+                }
+                if contacts:
+                    person.update(
+                        email=info.get("email", ""),
+                        notify_all_swaps=bool(info.get("notify_all_swaps")),
+                    )
+                people.append(person)
             pending = self.store.all(
                 conn,
                 "SELECT * FROM personnel_changes WHERE year=? AND state='pending' ORDER BY effective_from,id",
@@ -30,6 +50,8 @@ class Catalog:
             )
             for item in pending:
                 item["person"] = decode(item.pop("payload_json"))
+                if item["employee_id"] in directory:
+                    item["person"]["name"] = directory[item["employee_id"]]["name"]
             accounts = self.store.all(
                 conn,
                 "SELECT id,username,name,role,employee_id,active FROM users ORDER BY id",
@@ -43,14 +65,43 @@ class Catalog:
             raise ValueError(
                 "Thay đổi danh sách điều độ viên có hiệu lực từ đầu tháng trong năm đã chọn."
             )
-        if effective_from < now()[:8] + "01":
-            raise ValueError(
-                "Không thay đổi danh sách điều độ viên trong tháng đã qua."
-            )
-        # The core checks fields, permissions and supported new-person roles.
         with self.store.connection(write=True) as conn:
             ctx = self.service.context(conn, year)
             payload = {**payload, "effective_from": effective_from}
+            pid = payload["employee_id"]
+            old = ctx.staff.get(effective_from, {}).get(pid)
+            standalone = pid not in ctx.employees and payload["role"] == "INACTIVE"
+            profile = profiles.save_profile(
+                conn,
+                year,
+                pid,
+                payload["name"],
+                payload.pop("email", None),
+                ctx.employees.get(pid),
+                job_title=payload.pop("job_title", None),
+                notify=payload.pop("notify_all_swaps", None),
+                standalone=standalone,
+            )
+            if profile:
+                self.store.event(
+                    conn,
+                    actor,
+                    "Cập nhật hồ sơ nhân sự",
+                    detail=f"{year} · #{pid}",
+                )
+            if standalone:
+                return {"ok": True, "profile": profile, "schedule": "unchanged"}
+            if old and all(
+                old.get(k, False) == v
+                for k, v in payload.items()
+                if k not in ("employee_id", "name", "effective_from")
+            ):
+                return {"ok": True, "profile": profile, "schedule": "unchanged"}
+            if effective_from < now()[:8] + "01":
+                raise ValueError("Không thay đổi quyền đi ca trong tháng đã qua.")
+            if pid in ctx.employees:
+                # Only the solver onboarding a new ID needs its initial name.
+                payload.pop("name")
             check_ctx = deepcopy(ctx)
             if (
                 payload["employee_id"] not in check_ctx.employees
@@ -71,12 +122,14 @@ class Catalog:
                         "starts_on": effective_from,
                         "ends_before": None,
                     }
-            apply_changes(check_ctx, [payload], effective_from)
+            next_ctx = apply_changes(check_ctx, [payload], effective_from)
             existing = self.store.one(
                 conn,
-                "SELECT id FROM personnel_changes WHERE year=? AND employee_id=? AND effective_from=? AND state='pending'",
+                "SELECT id,payload_json FROM personnel_changes WHERE year=? AND employee_id=? AND effective_from=? AND state='pending'",
                 (year, payload["employee_id"], effective_from),
             )
+            if existing and decode(existing["payload_json"]) == payload:
+                return {"ok": True, "profile": profile, "schedule": "pending"}
             if existing:
                 conn.execute(
                     "UPDATE personnel_changes SET payload_json=?,created_by=? WHERE id=?",
@@ -96,7 +149,6 @@ class Catalog:
             # Before the first annual, input changes can be used directly.
             current = self.store.year(conn, year)
             if not current["current_revision_id"]:
-                next_ctx = apply_changes(check_ctx, [payload], effective_from)
                 conn.execute(
                     "UPDATE years SET context_json=?,generation=generation+1 WHERE year=?",
                     (encode(next_ctx.to_dict()), year),
@@ -116,6 +168,12 @@ class Catalog:
                 detail=f"{year} · {payload['employee_id']} · hiệu lực {effective_from}",
             )
 
+            return {
+                "ok": True,
+                "profile": profile,
+                "schedule": "pending" if current["current_revision_id"] else "applied",
+            }
+
     def remove_pending(self, change_id, actor):
         with self.store.connection(write=True) as conn:
             row = self.store.one(
@@ -126,6 +184,13 @@ class Catalog:
             if not row:
                 raise ValueError("Không tìm thấy thay đổi chờ áp dụng.")
             conn.execute("DELETE FROM personnel_changes WHERE id=?", (change_id,))
+            year, pid = row["year"], row["employee_id"]
+            if pid not in self.service.context(conn, year).employees:
+                conn.execute(
+                    """DELETE FROM employee_profiles WHERE year=? AND employee_id=? AND standalone=0
+                    AND NOT EXISTS (SELECT 1 FROM personnel_changes WHERE year=? AND employee_id=? AND state='pending')""",
+                    (year, pid, year, pid),
+                )
             conn.execute(
                 "UPDATE years SET generation=generation+1 WHERE year=?", (row["year"],)
             )
@@ -209,7 +274,7 @@ class Catalog:
                 "SELECT * FROM extra_tasks WHERE year=? ORDER BY day DESC,id DESC",
                 (year,),
             )
-            ctx = self.service.context(conn, year)
+            ctx = self.service.display_context(conn, year)
             for item in ctx.overtime_entries:
                 if not str(item.get("external_key", "")).startswith("web-task-"):
                     rows.append(
